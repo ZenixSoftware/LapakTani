@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { type PendingFarmer, resolveImageUrl } from '../services/api';
+import { StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface AuditDeskProps {
   farmer: PendingFarmer | null;
@@ -30,14 +31,13 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
 
   if (!farmer) {
     return (
-      <div className="xl:col-span-5 bg-lt-surface-card rounded-2xl p-8 border border-lt-surface-canvas shadow-sm text-center text-lt-neutral-muted">
-        <span className="material-symbols-outlined text-4xl text-lt-neutral-border">
-          fact_check
-        </span>
-        <p className="mt-2 text-[14px] font-bold text-lt-neutral">Pilih Pemohon</p>
-        <p className="text-[12px] text-lt-neutral-subtle">
-          Silakan pilih data petani di antrean untuk melakukan audit dokumen dan mutasi status.
-        </p>
+      <div className="xl:col-span-5">
+        <StatePanel
+          variant="empty"
+          icon="fact_check"
+          title="Pilih Pemohon"
+          description="Silakan pilih data petani di antrean untuk melakukan audit dokumen dan mutasi status."
+        />
       </div>
     );
   }
@@ -63,7 +63,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
 
   return (
     <div className="xl:col-span-5 space-y-4">
-      <div className="bg-lt-surface-card rounded-2xl p-5 border border-lt-primary-border/80 shadow-md space-y-5">
+      <SurfaceCard bodyClassName="space-y-5">
         {/* Pemohon Profile Card Header */}
         <div className="flex items-start justify-between pb-4 border-b border-lt-surface-canvas">
           <div className="flex items-center gap-3">
@@ -142,7 +142,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
                   </div>
                 </div>
               )}
-              <div className="p-2 bg-white text-[11px] space-y-0.5">
+              <div className="p-2 bg-lt-surface-card text-[11px] space-y-0.5">
                 <p className="font-bold text-lt-neutral">NIK: {displayNik}</p>
                 <p className="text-lt-neutral-muted">
                   Tgl Lahir:{' '}
@@ -186,7 +186,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
                   </div>
                 </div>
               )}
-              <div className="p-2 bg-white text-[11px] space-y-0.5">
+              <div className="p-2 bg-lt-surface-card text-[11px] space-y-0.5">
                 <p className="font-bold text-lt-primary-dark flex items-center gap-1">
                   <span className="material-symbols-outlined text-[13px]">face</span>
                   <span>{selfieImageUrl ? 'Liveness OK' : 'Menunggu Berkas'}</span>
@@ -240,7 +240,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
             </svg>
 
             {/* Map Info Overlay Chips */}
-            <div className="absolute top-2.5 left-2.5 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-lt-neutral text-[11px] font-bold shadow-md flex items-center gap-1.5 border border-lt-border">
+            <div className="absolute top-2.5 left-2.5 bg-lt-surface-card/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-lt-neutral text-[11px] font-bold shadow-sm flex items-center gap-1.5 border border-lt-border">
               <span className="material-symbols-outlined text-lt-primary text-[15px]">
                 location_on
               </span>
@@ -277,7 +277,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
           </div>
 
           <textarea
-            className="w-full p-2.5 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12px] text-lt-neutral placeholder-lt-neutral-subtle focus:bg-white focus:border-lt-primary focus:ring-1 focus:ring-lt-primary outline-none transition-all resize-none"
+            className="w-full p-2.5 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12px] text-lt-neutral placeholder-lt-neutral-subtle focus:bg-lt-surface-card focus:border-lt-primary focus:ring-1 focus:ring-lt-primary outline-none transition-all resize-none"
             placeholder="Masukkan catatan evaluasi penyuluh lapangan..."
             rows={2}
             value={notes}
@@ -290,7 +290,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
             <button
               onClick={() => onVerify(farmerId, 'verified', notes)}
               disabled={isProcessing}
-              className="py-2.5 px-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white font-bold text-[12px] flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 disabled:opacity-50"
+              className="py-2.5 px-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white font-bold text-[12px] flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 disabled:opacity-50"
               type="button"
             >
               <span className="material-symbols-outlined text-[17px]">check_circle</span>
@@ -324,7 +324,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
             </button>
           </div>
         </div>
-      </div>
+      </SurfaceCard>
     </div>
   );
 };

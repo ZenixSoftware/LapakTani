@@ -387,7 +387,7 @@ const runStreamlinedAgroFlowMigration = async () => {
       `INSERT IGNORE INTO harvest_reports
        (id, farmer_id, farmer_name, poktan_id, village_id, village_name, district_id, komoditas, luas_lahan_ha, status_tanam, estimasi_panen_date, estimasi_berat_kg, catatan)
        VALUES
-       ('hr-smp-01', ?, 'Pak Supardi (Poktan Harapan)', 'fg-smp-07', 109, 'Dungkek', 352917, 'Bawang Merah Sumenep Super', 1.25, 'SIAP_PANEN', DATE_ADD(CURDATE(), INTERVAL 2 DAY), 450.00, 'Umbi padat, kering askip 70%, siap petik dan ditimbang oleh Admin Toko / Offtaker desa.'),
+       ('hr-smp-01', ?, 'Pak Supardi (Poktan Harapan)', 'fg-smp-07', 109, 'Dungkek', 352917, 'Bawang Merah Sumenep Super', 1.25, 'SIAP_PANEN', DATE_ADD(CURDATE(), INTERVAL 2 DAY), 450.00, 'Umbi padat, kering askip 70%, siap petik dan ditimbang oleh Penjual B2B / Offtaker desa.'),
        ('hr-smp-02', ?, 'Pak Supardi (Poktan Harapan)', 'fg-smp-07', 109, 'Dungkek', 352917, 'Cabai Rawit Lokal', 0.60, 'HAMPIR_PANEN', DATE_ADD(CURDATE(), INTERVAL 7 DAY), 180.00, 'Buah mulai memerah 60%, bebas serangan lalat buah.')`,
       [petaniId, petaniId]
     );

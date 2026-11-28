@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/lapaktani_ui.dart';
 import '../../auth/auth_repository.dart';
 import '../models/chat_models.dart';
 import '../services/chat_service.dart';
@@ -122,35 +123,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
         : 'Direct Message 6-Role Komunitas & Koordinasi Desa';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Pesan & Konsultasi Terpadu',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            Text(
-              orderSubtitle,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: LapakTaniAppBar(
+        title: 'Pesan & Konsultasi Terpadu',
+        subtitle: orderSubtitle,
         actions: [
           IconButton(
             onPressed: _loadData,
-            icon: const Icon(LucideIcons.refreshCw, size: 19),
+            icon: const Icon(LucideIcons.refreshCw, size: 19, color: AppColors.neutralMuted),
             tooltip: 'Muat Ulang',
           ),
         ],
@@ -246,42 +226,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (_filteredConversations.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 36,
-                        horizontal: 20,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.outline),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            LucideIcons.messageSquare,
-                            size: 36,
-                            color: AppColors.textMuted.withValues(alpha: 0.6),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Belum ada percakapan di kategori ini',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
+                    const LapakTaniCard(
+                      padding: EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                      child: LapakTaniEmptyState(
+                        icon: LucideIcons.messageSquare,
+                        title: 'Belum ada percakapan di kategori ini',
+                        subtitle:
                             'Pilih tombol Akses Cepat di atas atau chat langsung dari pesanan & forum edukasi.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.5,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
                       ),
                     )
                   else
@@ -324,10 +275,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.outline),
-        boxShadow: AppColors.softShadow,
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: ListTile(
         contentPadding:
@@ -358,7 +308,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
               ),
             ),
-            if (timeStr.isNotEmpty)
+            if (timeStr.isNotEmpty) ...[
+              const SizedBox(width: 8),
               Text(
                 timeStr,
                 style: GoogleFonts.plusJakartaSans(
@@ -366,52 +317,30 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   color: AppColors.textMuted,
                 ),
               ),
+            ],
           ],
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 3),
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
                 if (other != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceSoft,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      other.roleLabel,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
+                  LapakTaniStatusPill(
+                    label: other.roleLabel,
+                    backgroundColor: AppColors.primaryTint,
+                    textColor: AppColors.primaryDark,
+                    fontSize: 9.5,
                   ),
                 if (conv.isOrderChat)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.warningSoft,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'ORDER',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.warning,
-                      ),
-                    ),
+                  const LapakTaniStatusPill(
+                    label: 'ORDER',
+                    backgroundColor: AppColors.tertiaryTint,
+                    textColor: AppColors.tertiaryText,
+                    fontSize: 9.5,
                   ),
               ],
             ),

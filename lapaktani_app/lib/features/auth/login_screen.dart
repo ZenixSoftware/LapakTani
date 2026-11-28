@@ -239,15 +239,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 24),
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 20,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        color: AppColors.surfaceCard,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
                       ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 22,
@@ -600,8 +594,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
                         const Text(
                           'Belum punya akun?',
@@ -610,7 +607,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: AppColors.neutralMuted,
                           ),
                         ),
-                        const SizedBox(width: 6),
                         GestureDetector(
                           onTap: () {
                             Navigator.of(context).push(
@@ -646,6 +642,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       label: const Text(
                         'Buka Toko Desa (2 Tahap / Tangguhkan Draft)',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,

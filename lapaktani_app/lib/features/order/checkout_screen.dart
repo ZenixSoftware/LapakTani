@@ -119,14 +119,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-            top: 20,
-            left: 20,
-            right: 20,
-          ),
-          child: SingleChildScrollView(
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+              top: 20,
+              left: 20,
+              right: 20,
+            ),
+            child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,6 +183,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 20),
               ],
             ),
+          ),
           ),
         );
       },
@@ -498,7 +501,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: AppColors.surfaceCanvas, width: 1)),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
       ),
       child: Row(
         children: [
@@ -691,20 +694,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(LucideIcons.mapPin, size: 15, color: _tokopediaGreen),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Alamat Pengiriman',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.neutral,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.mapPin, size: 15, color: _tokopediaGreen),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Alamat Pengiriman',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.neutral,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: _showChangeAddressModal,
                 child: Text(
@@ -950,10 +960,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Subtotal Pesanan (${_items.length} Barang)',
-                style: GoogleFonts.inter(fontSize: 11.5, color: AppColors.neutralMuted),
+              Expanded(
+                child: Text(
+                  'Subtotal Pesanan (${_items.length} Barang)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(fontSize: 11.5, color: AppColors.neutralMuted),
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
                 _formatRupiah(_itemsSubtotal),
                 style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.neutral),
@@ -1732,10 +1747,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Total Tagihan',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.neutral),
+              Expanded(
+                child: Text(
+                  'Total Tagihan',
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.neutral),
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
                 _formatRupiah(_totalBilling),
                 style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: _tokopediaGreen),

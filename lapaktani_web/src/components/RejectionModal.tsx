@@ -39,16 +39,16 @@ export const RejectionModal = ({
       onClick={onClose}
     >
       <div
-        className="bg-lt-surface-card border-2 border-lt-border rounded-3xl max-w-md w-full p-6 shadow-lg flex flex-col gap-4"
+        className="bg-lt-surface-card border border-lt-border rounded-xl max-w-md w-full p-6 shadow-md flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b-2 border-lt-border pb-3">
+        <div className="flex items-center justify-between border-b border-lt-border pb-3">
           <div className="flex items-center gap-2">
             <AlertTriangle className="text-lt-error w-6 h-6" />
             <span className="font-extrabold text-base text-lt-neutral">Tolak / Permintaan Revisi</span>
           </div>
           <button
-            className="w-8 h-8 rounded-xl bg-white border border-lt-border flex items-center justify-center text-lt-neutral-muted hover:text-lt-neutral shadow-sm cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-lt-surface-card border border-lt-border flex items-center justify-center text-lt-neutral-muted hover:text-lt-neutral shadow-sm cursor-pointer"
             onClick={onClose}
             type="button"
           >
@@ -66,8 +66,8 @@ export const RejectionModal = ({
             {REASONS.map((reason) => (
               <label
                 key={reason}
-                className={`flex items-center gap-2.5 p-2.5 rounded-xl border-2 border-lt-border shadow-sm cursor-pointer transition-colors ${
-                  selectedReason === reason ? 'bg-lt-tertiary-tint' : 'bg-white hover:bg-lt-surface-canvas'
+                className={`flex items-center gap-2.5 p-2.5 rounded-xl border border-lt-border shadow-sm cursor-pointer transition-colors ${
+                  selectedReason === reason ? 'bg-lt-tertiary-tint' : 'bg-lt-surface-card hover:bg-lt-surface-canvas'
                 }`}
               >
                 <input
@@ -85,7 +85,7 @@ export const RejectionModal = ({
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-bold text-lt-neutral-muted">Catatan Tambahan Penyuluh (Opsional)</label>
             <textarea
-              className="w-full p-2.5 rounded-xl bg-white border-2 border-lt-border text-xs font-medium text-lt-neutral placeholder:text-lt-neutral-subtle focus:outline-none focus:shadow-sm"
+              className="w-full p-2.5 rounded-xl bg-lt-surface-card border border-lt-border text-xs font-medium text-lt-neutral placeholder:text-lt-neutral-subtle focus:outline-none focus:shadow-sm"
               placeholder="Tulis instruksi perbaikan foto dokumen..."
               rows={2}
               value={note}
@@ -95,7 +95,7 @@ export const RejectionModal = ({
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-lt-border">
             <button
-              className="px-4 py-2 rounded-xl bg-white border border-lt-border text-lt-neutral font-bold text-xs hover:bg-lt-surface-canvas cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-lt-surface-card border border-lt-border text-lt-neutral font-bold text-xs hover:bg-lt-surface-canvas cursor-pointer"
               onClick={onClose}
               type="button"
               disabled={isProcessing}

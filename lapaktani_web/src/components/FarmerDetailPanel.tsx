@@ -34,7 +34,7 @@ export const FarmerDetailPanel = ({
 
   if (!farmer) {
     return (
-      <div className="bg-lt-surface-card rounded-2xl border-2 border-lt-border shadow-sm p-8 text-center text-lt-neutral-muted">
+      <div className="bg-lt-surface-card rounded-2xl border border-lt-border shadow-sm p-8 text-center text-lt-neutral-muted">
         Pilih petani dari daftar antrean untuk melihat detail verifikasi.
       </div>
     );
@@ -45,19 +45,19 @@ export const FarmerDetailPanel = ({
   const isRejected = farmer.status === 'rejected';
 
   return (
-    <div className="bg-lt-surface-card rounded-2xl border-2 border-lt-border shadow-sm overflow-hidden">
+    <div className="bg-lt-surface-card rounded-2xl border border-lt-border shadow-sm overflow-hidden">
       {/* Bento Box Header: Farmer Quick Profile */}
-      <div className="p-4 border-b-2 border-lt-border bg-lt-surface-canvas flex items-center justify-between">
+      <div className="p-4 border-b border-lt-border bg-lt-surface-canvas flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="relative">
             {farmer.avatar_url ? (
               <img
                 alt={`Foto Petani ${farmer.full_name}`}
-                className="w-11 h-11 rounded-xl object-cover border-2 border-lt-border shadow-sm"
+                className="w-11 h-11 rounded-xl object-cover border border-lt-border shadow-sm"
                 src={farmer.avatar_url}
               />
             ) : (
-              <div className="w-11 h-11 rounded-xl bg-lt-primary-tint border-2 border-lt-border shadow-sm flex items-center justify-center text-lt-primary font-extrabold text-sm">
+              <div className="w-11 h-11 rounded-xl bg-lt-primary-tint border border-lt-border shadow-sm flex items-center justify-center text-lt-primary font-extrabold text-sm">
                 {farmer.initials}
               </div>
             )}
@@ -93,7 +93,7 @@ export const FarmerDetailPanel = ({
         </div>
         <div className="flex items-center gap-1.5">
           <button
-            className="w-8 h-8 rounded-xl bg-white border border-lt-border flex items-center justify-center hover:bg-lt-surface-canvas shadow-sm cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-lt-surface-card border border-lt-border flex items-center justify-center hover:bg-lt-surface-canvas shadow-sm cursor-pointer"
             title="Buka Detail"
             type="button"
           >
@@ -117,7 +117,7 @@ export const FarmerDetailPanel = ({
           </div>
 
           {/* Document Image Container */}
-          <div className="relative w-full h-44 rounded-xl border-2 border-lt-border bg-lt-neutral overflow-hidden group shadow-sm">
+          <div className="relative w-full h-44 rounded-xl border border-lt-border bg-lt-neutral overflow-hidden group shadow-sm">
             <img
               alt="Scan KTP Petani"
               className={`w-full h-full object-cover opacity-90 transition-transform duration-300 ${
@@ -127,13 +127,13 @@ export const FarmerDetailPanel = ({
             />
             {/* Validation Watermark Ribbon */}
             <div className="absolute inset-0 bg-lt-primary/10 flex items-center justify-center pointer-events-none select-none">
-              <span className="px-3 py-1 bg-white/90 border border-lt-border text-lt-neutral font-extrabold text-xs uppercase tracking-widest rotate-[-12deg] shadow-sm">
+              <span className="px-3 py-1 bg-lt-surface-card/90 border border-lt-border text-lt-neutral font-extrabold text-xs uppercase tracking-widest rotate-[-12deg] shadow-sm">
                 LapakTani Validated
               </span>
             </div>
             {/* Zoom Pill Button */}
             <button
-              className="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-xl bg-white border border-lt-border text-lt-neutral text-xs font-bold flex items-center gap-1 shadow-sm hover:bg-lt-surface-canvas transition-all active:scale-95 cursor-pointer"
+              className="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-xl bg-lt-surface-card border border-lt-border text-lt-neutral text-xs font-bold flex items-center gap-1 shadow-sm hover:bg-lt-surface-canvas transition-all active:scale-95 cursor-pointer"
               type="button"
               onClick={() => setIsZoomed(!isZoomed)}
             >
@@ -143,7 +143,7 @@ export const FarmerDetailPanel = ({
           </div>
 
           {/* Supporting Land Certificate Bento Card */}
-          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white border-2 border-lt-border shadow-sm hover:bg-lt-surface-canvas transition-colors cursor-pointer">
+          <div className="flex items-center gap-3 p-2.5 rounded-xl bg-lt-surface-card border border-lt-border shadow-sm hover:bg-lt-surface-canvas transition-colors cursor-pointer">
             <div className="w-10 h-10 rounded-lg border border-lt-border overflow-hidden bg-lt-surface-canvas shrink-0">
               <img
                 alt={farmer.supporting_doc_name}
@@ -163,7 +163,7 @@ export const FarmerDetailPanel = ({
         </div>
 
         {/* Information Grid Bento Box */}
-        <div className="p-3.5 rounded-xl bg-white border-2 border-lt-border shadow-sm grid grid-cols-2 gap-3 text-xs">
+        <div className="p-3.5 rounded-xl bg-lt-surface-card border border-lt-border shadow-sm grid grid-cols-2 gap-3 text-xs">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-lt-neutral-subtle">NIK Terdaftar</span>
             <div className="font-mono font-bold text-lt-neutral">{farmer.nik}</div>
@@ -208,14 +208,14 @@ export const FarmerDetailPanel = ({
         </div>
 
         {/* SOP Checklist */}
-        <div className="p-3.5 rounded-xl bg-white border-2 border-lt-border shadow-sm flex flex-col gap-2">
+        <div className="p-3.5 rounded-xl bg-lt-surface-card border border-lt-border shadow-sm flex flex-col gap-2">
           <span className="text-xs font-extrabold text-lt-neutral">Daftar Periksa Penyuluh (PPL)</span>
           <div className="space-y-1.5 text-xs text-lt-neutral font-medium">
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
                 checked={check1}
                 onChange={(e) => setCheck1(e.target.checked)}
-                className="w-4 h-4 rounded border-2 border-lt-border text-lt-primary focus:ring-0 accent-lt-primary cursor-pointer"
+                className="w-4 h-4 rounded border border-lt-border text-lt-primary focus:ring-0 accent-lt-primary cursor-pointer"
                 type="checkbox"
               />
               <span>NIK &amp; Nama cocok dengan database Dukcapil</span>
@@ -224,7 +224,7 @@ export const FarmerDetailPanel = ({
               <input
                 checked={check2}
                 onChange={(e) => setCheck2(e.target.checked)}
-                className="w-4 h-4 rounded border-2 border-lt-border text-lt-primary focus:ring-0 accent-lt-primary cursor-pointer"
+                className="w-4 h-4 rounded border border-lt-border text-lt-primary focus:ring-0 accent-lt-primary cursor-pointer"
                 type="checkbox"
               />
               <span>Lahan garapan berada dalam wilayah binaan kerja PPL</span>
@@ -233,7 +233,7 @@ export const FarmerDetailPanel = ({
               <input
                 checked={check3}
                 onChange={(e) => setCheck3(e.target.checked)}
-                className="w-4 h-4 rounded border-2 border-lt-border text-lt-primary focus:ring-0 accent-lt-primary cursor-pointer"
+                className="w-4 h-4 rounded border border-lt-border text-lt-primary focus:ring-0 accent-lt-primary cursor-pointer"
                 type="checkbox"
               />
               <span>Petani aktif terdaftar pada SIMLUHTAN resmi</span>
@@ -246,7 +246,7 @@ export const FarmerDetailPanel = ({
           <div className="flex flex-col gap-2.5 pt-1">
             <div className="grid grid-cols-2 gap-3">
               <button
-                className="py-2.5 px-4 rounded-xl bg-white border-2 border-lt-border shadow-sm text-lt-neutral font-extrabold text-xs flex items-center justify-center gap-1.5 hover:bg-lt-error-tint hover:text-lt-error transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
+                className="py-2.5 px-4 rounded-xl bg-lt-surface-card border border-lt-border shadow-sm text-lt-neutral font-extrabold text-xs flex items-center justify-center gap-1.5 hover:bg-lt-error-tint hover:text-lt-error transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
                 onClick={onOpenRejectModal}
                 disabled={isProcessing}
                 type="button"
@@ -255,7 +255,7 @@ export const FarmerDetailPanel = ({
                 <span>Tolak / Revisi</span>
               </button>
               <button
-                className="py-2.5 px-4 rounded-xl bg-lt-primary border-2 border-lt-primary shadow-sm text-white font-extrabold text-xs flex items-center justify-center gap-1.5 hover:bg-lt-primary-dark transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-70"
+                className="py-2.5 px-4 rounded-xl bg-lt-primary border border-lt-primary shadow-sm text-white font-extrabold text-xs flex items-center justify-center gap-1.5 hover:bg-lt-primary-dark transition-all active:translate-x-0.5 active:translate-y-0.5 cursor-pointer disabled:opacity-70"
                 onClick={onApproveFarmer}
                 disabled={isProcessing}
                 type="button"
@@ -270,7 +270,7 @@ export const FarmerDetailPanel = ({
             </p>
           </div>
         ) : isVerified ? (
-          <div className="p-3.5 rounded-xl bg-lt-primary-tint border-2 border-lt-border flex items-center gap-3">
+          <div className="p-3.5 rounded-xl bg-lt-primary-tint border border-lt-border flex items-center gap-3">
             <CheckCircle2 className="w-6 h-6 text-lt-primary-dark shrink-0" />
             <div className="text-xs text-lt-primary-dark">
               <span className="font-bold">Akun ini telah disetujui</span>
@@ -280,7 +280,7 @@ export const FarmerDetailPanel = ({
             </div>
           </div>
         ) : (
-          <div className="p-3.5 rounded-xl bg-lt-error-tint border-2 border-lt-border flex items-center gap-3">
+          <div className="p-3.5 rounded-xl bg-lt-error-tint border border-lt-border flex items-center gap-3">
             <XCircle className="w-6 h-6 text-lt-error shrink-0" />
             <div className="text-xs text-lt-error">
               <span className="font-bold">Permohonan Ditolak / Dalam Revisi</span>

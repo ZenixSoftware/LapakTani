@@ -116,9 +116,10 @@ const addToCart = async (req, res) => {
       });
     }
 
-    const rawProductId = req.body.product_id || req.body.productId || req.body.id;
-    const rawQty = req.body.quantity !== undefined ? req.body.quantity : (req.body.qty !== undefined ? req.body.qty : 1);
-    const gradeId = req.body.grade_id || req.body.gradeId;
+    const body = req.body || {};
+    const rawProductId = body.product_id || body.productId || body.id;
+    const rawQty = body.quantity !== undefined ? body.quantity : (body.qty !== undefined ? body.qty : 1);
+    const gradeId = body.grade_id || body.gradeId;
 
     if (!rawProductId) {
       return res.status(400).json({
@@ -234,7 +235,7 @@ const updateCartItem = async (req, res) => {
     }
 
     const { id } = req.params;
-    const { quantity } = req.body;
+    const { quantity } = req.body || {};
 
     const numericQty = parseInt(quantity, 10);
     if (isNaN(numericQty) || numericQty < 0) {

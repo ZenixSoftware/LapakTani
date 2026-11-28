@@ -25,7 +25,7 @@ export const StatCards = ({
   return (
     <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
       {/* Bento Card 1: Total Antrean */}
-      <div className="p-5 rounded-2xl bg-lt-surface-card border-2 border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform">
+      <div className="p-5 rounded-xl bg-lt-surface-card border border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform">
         <div className="flex items-start justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-lt-neutral-muted">Total Antrean</span>
           <span className="px-2.5 py-0.5 rounded-full bg-lt-primary-tint border border-lt-border text-lt-primary-dark text-[11px] font-extrabold flex items-center gap-1">
@@ -46,10 +46,10 @@ export const StatCards = ({
       </div>
 
       {/* Bento Card 2: Menunggu Verifikasi KTP */}
-      <div className="p-5 rounded-2xl bg-lt-tertiary-tint border-2 border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform relative overflow-hidden">
+      <div className="p-5 rounded-xl bg-lt-tertiary-tint border border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform relative overflow-hidden">
         <div className="flex items-start justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-lt-tertiary-text">Menunggu KTP</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-white border border-lt-border text-lt-tertiary-text text-[11px] font-extrabold shadow-sm">
+          <span className="px-2.5 py-0.5 rounded-full bg-lt-surface-card border border-lt-border text-lt-tertiary-text text-[11px] font-extrabold shadow-sm">
             Prioritas PPL
           </span>
         </div>
@@ -67,10 +67,10 @@ export const StatCards = ({
       </div>
 
       {/* Bento Card 3: Terverifikasi Minggu Ini */}
-      <div className="p-5 rounded-2xl bg-lt-primary-tint border-2 border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform">
+      <div className="p-5 rounded-xl bg-lt-primary-tint border border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform">
         <div className="flex items-start justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-lt-primary">Terverifikasi</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-white border border-lt-border text-lt-primary text-[11px] font-extrabold shadow-sm">
+          <span className="px-2.5 py-0.5 rounded-full bg-lt-surface-card border border-lt-border text-lt-primary text-[11px] font-extrabold shadow-sm">
             96% Target
           </span>
         </div>
@@ -88,10 +88,10 @@ export const StatCards = ({
       </div>
 
       {/* Bento Card 4: Ditolak / Perlu Revisi */}
-      <div className="p-5 rounded-2xl bg-lt-error-tint border-2 border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform">
+      <div className="p-5 rounded-xl bg-lt-error-tint border border-lt-border shadow-sm flex flex-col justify-between hover:-translate-y-0.5 transition-transform">
         <div className="flex items-start justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-lt-error">Perlu Revisi</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-white border border-lt-border text-lt-error text-[11px] font-extrabold shadow-sm">
+          <span className="px-2.5 py-0.5 rounded-full bg-lt-surface-card border border-lt-border text-lt-error text-[11px] font-extrabold shadow-sm">
             Tinjau Ulang
           </span>
         </div>

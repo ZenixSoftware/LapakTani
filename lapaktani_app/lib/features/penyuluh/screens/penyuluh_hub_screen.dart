@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:lapaktani_app/core/services/api_service.dart';
 import 'package:lapaktani_app/core/services/user_session.dart';
 import 'package:lapaktani_app/core/theme/app_colors.dart';
+import 'package:lapaktani_app/core/widgets/lapaktani_ui.dart';
 import 'package:lapaktani_app/features/auth/auth_repository.dart';
 import 'package:lapaktani_app/features/auth/login_screen.dart';
 import 'package:lapaktani_app/features/chat/screens/chat_list_screen.dart';
@@ -226,33 +227,14 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
     final penyuluhName = currentUser?.fullName ?? 'Ir. Ahmad Hidayat';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: AppColors.primary,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              penyuluhName,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            Text(
-              'Penyuluh Pertanian Lapangan (PPL) BPP Sumenep',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: LapakTaniAppBar(
+        title: penyuluhName,
+        subtitle: 'Penyuluh Pertanian Lapangan (PPL) BPP Sumenep',
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.messageSquare, color: Colors.white),
+            icon: const Icon(LucideIcons.messageSquare, color: AppColors.primary, size: 20),
             tooltip: 'Pesan & Konsultasi DM',
             onPressed: () {
               Navigator.push(
@@ -262,7 +244,7 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(LucideIcons.logOut, color: Colors.white),
+            icon: const Icon(LucideIcons.logOut, color: AppColors.error, size: 20),
             tooltip: 'Keluar',
             onPressed: _handleLogout,
           ),
@@ -433,21 +415,13 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                             ),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.warningSoft,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'WEB ONLY',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.warning,
-                            ),
-                          ),
+                        const SizedBox(width: 8),
+                        const LapakTaniStatusPill(
+                          label: 'WEB ONLY',
+                          backgroundColor: AppColors.tertiaryTint,
+                          textColor: AppColors.tertiaryText,
+                          borderColor: AppColors.tertiaryBorder,
+                          fontSize: 9.5,
                         ),
                       ],
                     ),
@@ -479,6 +453,8 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                 Expanded(
                   child: Text(
                     portalUrl,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -1679,17 +1655,20 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(
                 'Diskusi Khusus Antar-Penyuluh',
                 style: GoogleFonts.plusJakartaSans(
@@ -1760,6 +1739,8 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1871,7 +1852,11 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                             onPressed: isBusy
                                 ? null
                                 : () => _verifyStoreApp(id, name, 'REJECTED'),
-                            child: const Text('Tolak B2B'),
+                            child: const Text(
+                              'Tolak B2B',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1884,7 +1869,11 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                             ),
-                            child: Text(isBusy ? 'Memproses...' : 'ACC Penjual B2B'),
+                            child: Text(
+                              isBusy ? 'Memproses...' : 'ACC Penjual B2B',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                       ],

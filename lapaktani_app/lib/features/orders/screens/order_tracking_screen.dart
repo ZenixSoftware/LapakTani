@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/lapaktani_ui.dart';
 import '../../auth/auth_repository.dart';
 import '../models/order_model.dart';
 import '../services/order_service.dart';
@@ -158,27 +159,32 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Nomor Telepon / WhatsApp',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              color: AppColors.neutralSubtle,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Nomor Telepon / WhatsApp',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                color: AppColors.neutralSubtle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            courier.phone,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.neutral,
+                            const SizedBox(height: 2),
+                            Text(
+                              courier.phone,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.neutral,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       IconButton(
                         icon: const Icon(LucideIcons.copy, size: 18, color: AppColors.primary),
                         onPressed: () {
@@ -395,77 +401,31 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     if (order == null) {
           return Scaffold(
             backgroundColor: AppColors.surfaceCanvas,
-            appBar: AppBar(
-              backgroundColor: Colors.white,
-              elevation: 0.5,
-              title: Text(
-                'Lacak Pesanan',
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                  color: AppColors.neutral,
-                ),
-              ),
-            ),
-            body: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(LucideIcons.packageX, size: 48, color: AppColors.neutralSubtle),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Pesanan tidak ditemukan',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.neutralMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Kembali'),
-                  ),
-                ],
-              ),
+            appBar: const LapakTaniAppBar(title: 'Lacak Pesanan'),
+            body: LapakTaniEmptyState(
+              icon: LucideIcons.packageX,
+              title: 'Pesanan tidak ditemukan',
+              subtitle: 'Data pengiriman untuk pesanan ini tidak tersedia.',
+              actionLabel: 'Kembali',
+              onAction: () => Navigator.pop(context),
             ),
           );
         }
 
         return Scaffold(
           backgroundColor: AppColors.surfaceCanvas,
-          appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0.5,
+          appBar: LapakTaniAppBar(
+            title: 'Pelacakan Logistik Panen',
+            subtitle: '${order.id} • ${order.status.label}',
             leading: IconButton(
               icon: const Icon(LucideIcons.arrowLeft, color: AppColors.neutral, size: 22),
               onPressed: () => Navigator.pop(context),
-            ),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Pelacakan Logistik Panen',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.neutral,
-                  ),
-                ),
-                Text(
-                  '${order.id} • ${order.status.label}',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
             ),
             actions: [
               IconButton(
                 icon: const Icon(LucideIcons.refreshCw, color: AppColors.neutralMuted, size: 18),
                 onPressed: () {
+                  _loadOrderDetails();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Status pelacakan logistik telah diperbarui.'),
@@ -545,46 +505,19 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         break;
     }
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadowFaint,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(statusIcon, size: 13, color: badgeTextColor),
-                    const SizedBox(width: 5),
-                    Text(
-                      order.status.label,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: badgeTextColor,
-                      ),
-                    ),
-                  ],
-                ),
+              LapakTaniStatusPill(
+                label: order.status.label,
+                icon: statusIcon,
+                backgroundColor: badgeBg,
+                textColor: badgeTextColor,
+                fontSize: 11,
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -896,33 +829,26 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   }
 
   Widget _buildStepperTimelineSection(OrderModel order) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadowFaint,
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Riwayat Pelacakan Perjalanan',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.neutral,
+              Expanded(
+                child: Text(
+                  'Riwayat Pelacakan Perjalanan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.neutral,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '${order.checkpoints.length} Titik Cek',
                 style: GoogleFonts.plusJakartaSans(
@@ -1040,27 +966,27 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   }
 
   Widget _buildShippedItemsCard(OrderModel order) {
-    return Container(
+    return LapakTaniCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Daftar Produk (${order.items.length} Barang)',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.neutral,
+              Expanded(
+                child: Text(
+                  'Daftar Produk (${order.items.length} Barang)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.neutral,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 'Total: Rp ${order.totalPrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}',
                 style: GoogleFonts.plusJakartaSans(
@@ -1216,6 +1142,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: () => _showCourierContactModal(order.courier),
                   style: OutlinedButton.styleFrom(
@@ -1245,51 +1172,58 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           color: Colors.white,
           border: Border(top: BorderSide(color: AppColors.border)),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 46,
-                child: OutlinedButton.icon(
-                  onPressed: () => _showCourierContactModal(order.courier),
-                  icon: const Icon(LucideIcons.phone, size: 16, color: AppColors.primary),
-                  label: Text(
-                    'Hubungi Kurir',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 46,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showCourierContactModal(order.courier),
+                    icon: const Icon(LucideIcons.phone, size: 16, color: AppColors.primary),
+                    label: Text(
+                      'Hubungi Kurir',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.primary),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SizedBox(
-                height: 46,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.neutral,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: Text(
-                    'Kembali ke Pesanan',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.primary),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.neutral,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: Text(
+                      'Kembali',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }

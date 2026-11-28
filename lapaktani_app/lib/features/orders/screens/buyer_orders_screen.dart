@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/lapaktani_ui.dart';
 import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/services/chat_service.dart';
 import '../models/order_model.dart';
@@ -156,28 +157,23 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Rincian Pesanan Panen',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.neutral,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryTint,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                      Expanded(
                         child: Text(
-                          order.status.label,
+                          'Rincian Pesanan Panen',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                            color: AppColors.neutral,
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      LapakTaniStatusPill(
+                        label: order.status.label,
+                        backgroundColor: AppColors.primaryTint,
+                        textColor: AppColors.primary,
                       ),
                     ],
                   ),
@@ -420,15 +416,21 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
 
   Widget _buildSheetRow(String label, String value) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.neutralMuted),
         ),
-        Text(
-          value,
-          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.neutral),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.neutral),
+          ),
         ),
       ],
     );
@@ -491,18 +493,9 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
     if (widget.isTabEmbedded) {
       return Scaffold(
         backgroundColor: AppColors.surfaceCanvas,
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0.5,
+        appBar: const LapakTaniAppBar(
+          title: 'Riwayat Pesanan Panen',
           automaticallyImplyLeading: false,
-          title: Text(
-            'Riwayat Pesanan Panen',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.neutral,
-            ),
-          ),
         ),
         body: bodyContent,
       );
@@ -510,20 +503,11 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
 
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0.5,
+      appBar: LapakTaniAppBar(
+        title: 'Riwayat Pesanan Panen',
         leading: IconButton(
           icon: const Icon(LucideIcons.arrowLeft, color: AppColors.neutral, size: 22),
           onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Riwayat Pesanan Panen',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w700,
-            color: AppColors.neutral,
-          ),
         ),
       ),
       body: bodyContent,
@@ -531,42 +515,10 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
   }
 
   Widget _buildEmptyState(String tabName) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceCanvas,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.receipt, size: 28, color: AppColors.neutralSubtle),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Belum Ada Pesanan',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.neutral,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tidak ada transaksi panen pada status "$tabName".',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                color: AppColors.neutralMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return LapakTaniEmptyState(
+      icon: LucideIcons.receipt,
+      title: 'Belum Ada Pesanan',
+      subtitle: 'Tidak ada transaksi panen pada status "$tabName".',
     );
   }
 
@@ -604,54 +556,40 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
         break;
     }
 
-    return Container(
+    return LapakTaniCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadowFaint,
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(LucideIcons.store, size: 14, color: AppColors.primary),
-                  const SizedBox(width: 6),
-                  Text(
-                    order.sellerName,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.neutral,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.store, size: 14, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        order.sellerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.neutral,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  order.status.label,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: badgeTextColor,
-                  ),
-                ),
+              const SizedBox(width: 8),
+              LapakTaniStatusPill(
+                label: order.status.label,
+                backgroundColor: badgeBg,
+                textColor: badgeTextColor,
+                fontSize: 10,
               ),
             ],
           ),
@@ -725,33 +663,36 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total Belanja ($totalQty barang)',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10.5,
-                        color: AppColors.neutralSubtle,
-                      ),
-                    ),
-                    Text(
-                      'Rp ${(order.totalPrice + order.shippingFee).toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
+              Text(
+                'Total Belanja ($totalQty barang)',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  color: AppColors.neutralMuted,
                 ),
               ),
               const SizedBox(width: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
+              Flexible(
+                child: Text(
+                  'Rp ${(order.totalPrice + order.shippingFee).toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
                   OutlinedButton.icon(
                     onPressed: () => _openOrderChat(order),
                     icon: const Icon(
@@ -851,7 +792,6 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                     ),
                 ],
               ),
-            ],
           ),
         ],
       ),

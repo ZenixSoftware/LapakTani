@@ -68,7 +68,7 @@ export const PlotInspectorModal: React.FC<PlotInspectorModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-white h-full shadow-2xl border-l border-lt-border flex flex-col overflow-hidden"
+        className="w-full max-w-xl bg-lt-surface-card h-full shadow-md border-l border-lt-border flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Drawer Header */}
@@ -116,7 +116,7 @@ export const PlotInspectorModal: React.FC<PlotInspectorModalProps> = ({
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar bg-lt-surface-canvas">
           {/* Location & Maps Action Bar */}
-          <div className="bg-white rounded-2xl border border-lt-border p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-lt-surface-card rounded-xl border border-lt-border p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-lt-neutral-subtle">
                 Koordinat Spasial GPS
@@ -137,7 +137,7 @@ export const PlotInspectorModal: React.FC<PlotInspectorModalProps> = ({
           </div>
 
           {/* 8-in-1 Telemetry Grid */}
-          <div className="bg-white rounded-2xl border border-lt-border p-4">
+          <div className="bg-lt-surface-card rounded-xl border border-lt-border p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-[12px] font-extrabold text-lt-neutral-muted uppercase tracking-wider">
                 Pembacaan Sensor Tanah 8-in-1
@@ -179,7 +179,7 @@ export const PlotInspectorModal: React.FC<PlotInspectorModalProps> = ({
           </div>
 
           {/* Infrastructure & Agronomy Conditions */}
-          <div className="bg-white rounded-2xl border border-lt-border p-4 space-y-3">
+          <div className="bg-lt-surface-card rounded-xl border border-lt-border p-4 space-y-3">
             <h3 className="text-[12px] font-extrabold text-lt-neutral-muted uppercase tracking-wider">
               Infrastruktur Air, Listrik &amp; Budidaya
             </h3>
@@ -213,7 +213,7 @@ export const PlotInspectorModal: React.FC<PlotInspectorModalProps> = ({
 
           {/* Field Evidence Photos */}
           {(plot.foto_daun || plot.foto_pohon || plot.foto_tanah) && (
-            <div className="bg-white rounded-2xl border border-lt-border p-4">
+            <div className="bg-lt-surface-card rounded-xl border border-lt-border p-4">
               <h3 className="text-[12px] font-extrabold text-lt-neutral-muted uppercase tracking-wider mb-2.5">
                 Dokumentasi Foto Lapangan (3 Sudut)
               </h3>
@@ -245,7 +245,7 @@ export const PlotInspectorModal: React.FC<PlotInspectorModalProps> = ({
 
           {/* PPL Agronomic Recommendation Form (editable by Penyuluh, read-only for Dinas) */}
           {readOnly ? (
-            <div className="bg-white rounded-2xl border border-lt-border p-4 space-y-2">
+            <div className="bg-lt-surface-card rounded-xl border border-lt-border p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-extrabold text-lt-neutral uppercase tracking-wider">
                   Catatan Agronomis Penyuluh BPP
@@ -261,7 +261,7 @@ export const PlotInspectorModal: React.FC<PlotInspectorModalProps> = ({
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="bg-white rounded-2xl border border-lt-border p-4 space-y-3"
+              className="bg-lt-surface-card rounded-xl border border-lt-border p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[12px] font-extrabold text-lt-neutral uppercase tracking-wider">

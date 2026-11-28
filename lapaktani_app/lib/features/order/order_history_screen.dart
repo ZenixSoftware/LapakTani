@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/lapaktani_ui.dart';
 import '../cart/cart_screen.dart';
 import '../chat/screens/chat_room_screen.dart';
 import '../chat/services/chat_service.dart';
@@ -177,8 +178,14 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             final bool canConfirm = isFreshConfirmed && isWeightConfirmed;
 
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              top: false,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  MediaQuery.viewInsetsOf(ctx).bottom + 24,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,14 +204,19 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Verifikasi Penerimaan Panen',
-                          style: GoogleFonts.inter(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.neutral,
+                        Expanded(
+                          child: Text(
+                            'Verifikasi Penerimaan Panen',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.neutral,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         IconButton(
                           icon: const Icon(LucideIcons.x, size: 20),
                           onPressed: () => Navigator.pop(ctx),
@@ -496,20 +508,11 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   }
 
   PreferredSizeWidget _buildTopAppBar() {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0.5,
+    return LapakTaniAppBar(
+      title: 'Riwayat Transaksi',
       leading: IconButton(
         icon: const Icon(LucideIcons.arrowLeft, size: 20, color: AppColors.neutral),
         onPressed: () => Navigator.pop(context),
-      ),
-      title: Text(
-        'Riwayat Transaksi',
-        style: GoogleFonts.inter(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AppColors.neutral,
-        ),
       ),
     );
   }
@@ -735,17 +738,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         order.status == OrderStatus.inTransit ||
         order.status == OrderStatus.delivered;
 
-    return Container(
+    return LapakTaniCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.surfaceCanvas),
-        boxShadow: const [
-          BoxShadow(color: AppColors.shadowFaint, blurRadius: 4, offset: Offset(0, 1)),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -834,35 +829,30 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total belanja',
-                      style: GoogleFonts.inter(fontSize: 10.5, color: AppColors.neutralSubtle),
-                    ),
-                    Text(
-                      _formatRupiah(order.totalPrice),
-                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.neutral),
-                    ),
-                    Text(
-                      'Hemat Rp12.000 • 360 Koin',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(fontSize: 9.5, color: AppColors.primaryDark, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
+              Text(
+                'Total belanja',
+                style: GoogleFonts.inter(fontSize: 11, color: AppColors.neutralMuted),
               ),
               const SizedBox(width: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                alignment: WrapAlignment.end,
-                children: [
+              Flexible(
+                child: Text(
+                  _formatRupiah(order.totalPrice),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.neutral),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.end,
+              children: [
                   OutlinedButton.icon(
                     onPressed: () => _openOrderChat(order),
                     icon: const Icon(
@@ -985,7 +975,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                   ],
                 ],
               ),
-            ],
           ),
         ],
       ),
@@ -993,35 +982,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                color: AppColors.border,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.receipt, size: 32, color: AppColors.neutralSubtle),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Belum Ada Transaksi',
-              style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.neutral),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Riwayat belanja hasil tani dan pesanan Anda akan muncul di sini.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 12, color: AppColors.neutralMuted),
-            ),
-          ],
-        ),
-      ),
+    return const LapakTaniEmptyState(
+      icon: LucideIcons.receipt,
+      title: 'Belum Ada Transaksi',
+      subtitle: 'Riwayat belanja hasil tani dan pesanan Anda akan muncul di sini.',
     );
   }
 

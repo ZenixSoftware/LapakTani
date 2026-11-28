@@ -7,7 +7,7 @@ require('dotenv').config({ quiet: true });
 
 const register = async (req, res) => {
   try {
-    const { email, password, full_name, role } = req.body;
+    const { email, password, full_name, role } = req.body || {};
 
     if (!email || !password) {
       return res.status(400).json({
@@ -147,7 +147,7 @@ const resolveCanonicalRole = (user) => {
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
     if (!email || !password) {
       return res.status(400).json({
@@ -265,7 +265,103 @@ const login = async (req, res) => {
   }
 };
 
+const getMe = async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Akses ditolak. Token otentikasi diperlukan.'
+      });
+    }
+
+    const [rows] = await pool.query(
+      `SELECT u.id, u.email, u.full_name, u.role_id, u.role, u.admin_tier,
+              u.is_b2b_verified, u.is_verified, u.is_active,
+              sa.admin_tier AS store_admin_tier,
+              sa.b2b_status,
+              sa.is_b2b_verified AS store_is_b2b_verified,
+              sa.nama_toko
+       FROM users u
+       LEFT JOIN store_applications sa ON u.id = sa.user_id
+       WHERE u.id = ?
+       ORDER BY sa.updated_at DESC
+       LIMIT 1`,
+      [userId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pengguna tidak ditemukan.'
+      });
+    }
+
+    const user = rows[0];
+    if (user.is_active === 0 || user.is_active === false) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DEACTIVATED',
+        message: 'Akun Anda sedang dinonaktifkan oleh Super Admin Sistem.'
+      });
+    }
+
+    const userRole = resolveCanonicalRole(user);
+    const adminTier = user.admin_tier || user.store_admin_tier || (userRole === 'admin' ? 'RETAIL_MERCHANT' : null);
+    const isB2bVerified =
+      Boolean(user.is_b2b_verified) ||
+      Boolean(user.store_is_b2b_verified) ||
+      (userRole === 'admin' && adminTier === 'B2B_OFFTAKER');
+
+    let isChairman = userRole === 'admin' || Number(user.role_id) === 3;
+    if (!isChairman && Number(user.role_id) === 1) {
+      const [chairmanRows] = await pool.query(
+        'SELECT 1 FROM farmer_groups WHERE chairman_user_id = ? LIMIT 1',
+        [user.id]
+      );
+      isChairman = chairmanRows.length > 0;
+    }
+
+    const b2bStatus = user.b2b_status || (isB2bVerified ? 'APPROVED' : 'NONE');
+    const freshToken = signUserToken({
+      id: user.id,
+      email: user.email,
+      role_id: user.role_id,
+      role: userRole,
+      admin_tier: adminTier,
+      is_b2b_verified: isB2bVerified,
+      is_chairman: isChairman
+    });
+
+    return res.status(200).json({
+      success: true,
+      token: freshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        full_name: user.full_name,
+        role_id: user.role_id,
+        role: userRole,
+        admin_tier: adminTier,
+        is_b2b_verified: isB2bVerified,
+        is_verified: Boolean(user.is_verified),
+        is_active: user.is_active === undefined ? true : Boolean(user.is_active),
+        b2b_status: b2bStatus,
+        nama_toko: user.nama_toko || null,
+        is_chairman: isChairman
+      }
+    });
+  } catch (error) {
+    console.error('[AUTH] Error fetching current user (/me):', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal memuat status akun terkini.'
+    });
+  }
+};
+
 module.exports = {
   register,
-  login
+  login,
+  getMe
 };

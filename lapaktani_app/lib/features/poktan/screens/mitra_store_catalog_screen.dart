@@ -14,8 +14,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/user_session.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_soft_card.dart';
+import '../../../core/widgets/lapaktani_ui.dart';
 import '../../auth/auth_repository.dart';
 import '../../buyer/screens/wholesale_detail_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
@@ -86,6 +88,8 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
   Future<void> _loadCatalog() async {
     setState(() => _isLoading = true);
     try {
+      // Sync latest JWT & B2B verification status from GET /auth/me before loading store tabs
+      await _apiService.refreshCurrentUser();
       final results = await Future.wait([
         _apiService.getProducts(),
         _apiService.getB2BHarvestPools(),
@@ -151,7 +155,8 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
               storeApp['is_store_open'] == true;
         }
       }
-      final currentUser = AuthRepository().currentUser;
+      final currentUser =
+          UserSession().currentUser ?? AuthRepository().currentUser;
       if (currentUser?.adminTier != null &&
           currentUser!.adminTier!.isNotEmpty) {
         _adminTier = currentUser.adminTier!;
@@ -284,17 +289,26 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
   void _showAddProductOptionSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        padding: const EdgeInsets.all(20),
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Text(
               'Tambah Katalog Toko',
               style: GoogleFonts.plusJakartaSans(
@@ -422,6 +436,8 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
             ],
             const SizedBox(height: 12),
           ],
+            ),
+          ),
         ),
       ),
     );
@@ -445,15 +461,17 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -594,6 +612,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -1012,15 +1031,9 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.neutral,
-        elevation: 0.5,
+      appBar: LapakTaniAppBar(
+        title: 'Etalase Mitra Tani',
         automaticallyImplyLeading: false,
-        title: Text(
-          'Etalase Toko Mitra Tani',
-          style: GoogleFonts.plusJakartaSans(fontSize: 16.5, fontWeight: FontWeight.w700),
-        ),
         actions: [
           IconButton(
             onPressed: () {
@@ -1031,11 +1044,13 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ),
               );
             },
+            visualDensity: VisualDensity.compact,
             icon: const Icon(LucideIcons.messageSquare, size: 19, color: AppColors.primary),
             tooltip: 'Chat Pembeli',
           ),
           IconButton(
             onPressed: _showStoreSettingsDialog,
+            visualDensity: VisualDensity.compact,
             icon: const Icon(LucideIcons.settings, size: 19, color: AppColors.primary),
             tooltip: 'Pengaturan Toko & Min. Partai',
           ),
@@ -1048,6 +1063,11 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ),
               );
             },
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             icon: const Icon(LucideIcons.externalLink, size: 14, color: AppColors.primary),
             label: Text(
               'Lihat Toko',
@@ -1058,7 +1078,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -1124,26 +1144,17 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: _canAccessB2b
-                                  ? AppColors.primaryTint
-                                  : AppColors.tertiaryTint,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              _canAccessB2b
-                                  ? 'Penjual B2B Terverifikasi'
-                                  : 'Penjual Retail',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: _canAccessB2b
-                                    ? AppColors.primaryDark
-                                    : AppColors.tertiaryText,
-                              ),
-                            ),
+                          LapakTaniStatusPill(
+                            label: _canAccessB2b
+                                ? 'Penjual B2B Terverifikasi'
+                                : 'Penjual Retail',
+                            backgroundColor: _canAccessB2b
+                                ? AppColors.primaryTint
+                                : AppColors.tertiaryTint,
+                            textColor: _canAccessB2b
+                                ? AppColors.primaryDark
+                                : AppColors.tertiaryText,
+                            fontSize: 10,
                           ),
                           Text(
                             'Performa Toko: 98%',
@@ -1285,15 +1296,22 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
 
           // Tab Bar
           Container(
-            color: Colors.white,
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceCard,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
             child: TabBar(
               controller: _tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
               indicatorColor: AppColors.primary,
-              indicatorWeight: 3,
+              indicatorWeight: 2.5,
               labelColor: AppColors.primary,
               unselectedLabelColor: AppColors.neutralMuted,
-              labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w700),
-              unselectedLabelStyle: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w500),
+              labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
+              unselectedLabelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w500),
               tabs: const [
                 Tab(text: 'Katalog & Harga'),
                 Tab(text: 'Bursa Partai'),
@@ -1322,11 +1340,10 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
 
   Widget _buildRetailCatalogView() {
     if (_retailProducts.isEmpty) {
-      return Center(
-        child: Text(
-          'Belum ada produk retail di etalase.',
-          style: GoogleFonts.plusJakartaSans(color: AppColors.neutralMuted),
-        ),
+      return const LapakTaniEmptyState(
+        icon: LucideIcons.packageOpen,
+        title: 'Belum Ada Produk Retail',
+        subtitle: 'Tambahkan produk retail pertama Anda di etalase toko.',
       );
     }
 
@@ -1633,11 +1650,10 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
     }
 
     if (_b2bLots.isEmpty && _b2bBids.isEmpty && _harvestPools.isEmpty) {
-      return Center(
-        child: Text(
-          'Belum ada lot Open-Bid B2B maupun bursa partai aktif.',
-          style: GoogleFonts.plusJakartaSans(color: AppColors.neutralMuted),
-        ),
+      return const LapakTaniEmptyState(
+        icon: LucideIcons.layers,
+        title: 'Belum Ada Lot B2B Aktif',
+        subtitle: 'Belum ada lot Open-Bid B2B maupun bursa partai aktif.',
       );
     }
 
@@ -2059,6 +2075,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: _showWalkInPurchaseModal,
                 style: ElevatedButton.styleFrom(
@@ -2345,14 +2362,16 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
           final o = double.tryParse(opsCtrl.text) ?? 0;
           final net = (m - t - o).clamp(0, double.infinity);
 
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+              ),
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2496,6 +2515,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ],
               ),
             ),
+            ),
           );
         },
       ),
@@ -2517,17 +2537,20 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(
                 'Pembelian Petani Tradisional (Walk-in)',
                 style: GoogleFonts.plusJakartaSans(
@@ -2618,6 +2641,8 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),

@@ -139,7 +139,7 @@ const checkoutOrder = async (req, res) => {
     shipping_fee = 0,
     courier_service = 'Kurir Pendingin Mitra',
     payment_method = 'LAPAKPAY_SIMULATOR'
-  } = req.body;
+  } = req.body || {};
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
@@ -1340,11 +1340,29 @@ const cancelOrderWithRefund = async (req, res) => {
     const buyerId = order.buyer_id || order.user_id;
     const isBuyer = String(buyerId) === String(userId);
     const callerRole = String(req.user?.role || '').toLowerCase();
-    const actor = isBuyer && cancelled_by !== 'SELLER'
-      ? 'BUYER'
-      : (['admin', 'petani', 'superadmin'].includes(callerRole) && String(cancelled_by).toUpperCase() === 'SELLER'
-          ? 'SELLER'
-          : (isBuyer ? 'BUYER' : 'SELLER'));
+    const callerRoleId = Number(req.user?.role_id || 0);
+    const [sellerRows] = await connection.query(
+      `SELECT 1 FROM order_items oi
+       JOIN products p ON (oi.product_id = p.id OR CAST(oi.product_id AS CHAR) = CAST(p.id AS CHAR))
+       WHERE oi.order_id = ? AND p.farmer_id = ? LIMIT 1`,
+      [order.id, userId]
+    );
+    const isSellerOrAdmin =
+      sellerRows.length > 0 ||
+      ['admin', 'superadmin'].includes(callerRole) ||
+      callerRoleId === 3 ||
+      callerRoleId === 6;
+
+    if (!isBuyer && !isSellerOrAdmin) {
+      await connection.rollback();
+      return res.status(403).json({
+        success: false,
+        message: 'Akses ditolak. Anda tidak memiliki hak untuk membatalkan pesanan ini.'
+      });
+    }
+
+    const requestedActor = req.body?.cancelled_by ? String(req.body.cancelled_by).toUpperCase() : null;
+    const actor = (requestedActor === 'SELLER' || (!requestedActor && !isBuyer)) && isSellerOrAdmin ? 'SELLER' : 'BUYER';
 
     const grossAmount = Number(order.total_amount || order.total_payment || 0);
     const refundInfo = calculateHybridRefundFee(grossAmount, actor);

@@ -16,6 +16,7 @@ import {
   type VillageForumPost,
   type VillageQuotaRecord,
 } from '../services/api';
+import { PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface PenyuluhStoreAndForumHubProps {
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -242,81 +243,71 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
 
   return (
     <div className="space-y-6">
-      {/* Header & Sub-tab Switcher */}
-      <div className="bg-lt-surface-card border border-lt-border border-l-4 border-l-lt-primary rounded-2xl p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-lt-primary-tint text-lt-primary border border-lt-primary-border text-[11px] font-bold tracking-wide uppercase mb-2">
-            BPP Kabupaten Sumenep · Verifikasi B2B &amp; Forum
-          </span>
-          <h1 className="text-[20px] font-extrabold tracking-tight text-lt-neutral">
-            Verifikasi Upgrade Penjual B2B, Pupuk &amp; Forum Penyuluh
-          </h1>
-          <p className="text-[12.5px] text-lt-neutral-muted mt-1">
-            Tinjau pengajuan upgrade Penjual B2B Terverifikasi (SK Poktan &amp; kapasitas gudang), umumkan titik ambil pupuk, dan koordinasi antar-PPL.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('toko')}
-            className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
-              activeSubTab === 'toko'
-                ? 'bg-lt-primary text-white shadow-sm'
-                : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
-            }`}
-          >
-            Verifikasi Upgrade Penjual B2B (
-            {
-              applications.filter(
-                (a) => a.b2b_status === 'PENDING_PPL' || a.status === 'PENDING_PPL'
-              ).length
-            }
-            )
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('forum-desa')}
-            className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
-              activeSubTab === 'forum-desa'
-                ? 'bg-lt-primary text-white shadow-sm'
-                : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
-            }`}
-          >
-            Pupuk &amp; Forum Desa
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('antar-ppl')}
-            className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
-              activeSubTab === 'antar-ppl'
-                ? 'bg-lt-primary text-white shadow-sm'
-                : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
-            }`}
-          >
-            Forum Antar-Penyuluh
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="BPP Kabupaten Sumenep · Verifikasi B2B & Forum"
+        title="Verifikasi Upgrade Penjual B2B, Pupuk & Forum Penyuluh"
+        subtitle="Tinjau pengajuan upgrade Penjual B2B Terverifikasi (SK Poktan & kapasitas gudang), umumkan titik ambil pupuk, dan koordinasi antar-PPL."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('toko')}
+              className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
+                activeSubTab === 'toko'
+                  ? 'bg-lt-primary text-white shadow-sm'
+                  : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
+              }`}
+            >
+              Verifikasi Upgrade Penjual B2B (
+              {
+                applications.filter(
+                  (a) => a.b2b_status === 'PENDING_PPL' || a.status === 'PENDING_PPL'
+                ).length
+              }
+              )
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('forum-desa')}
+              className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
+                activeSubTab === 'forum-desa'
+                  ? 'bg-lt-primary text-white shadow-sm'
+                  : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
+              }`}
+            >
+              Pupuk &amp; Forum Desa
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('antar-ppl')}
+              className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
+                activeSubTab === 'antar-ppl'
+                  ? 'bg-lt-primary text-white shadow-sm'
+                  : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
+              }`}
+            >
+              Forum Antar-Penyuluh
+            </button>
+          </div>
+        }
+      />
 
       {isLoading && (
-        <div className="bg-white rounded-2xl border border-lt-border p-8 text-center text-[13px] text-lt-neutral-muted">
-          Memuat data pembukaan toko, kuota desa, pupuk subsidi, dan forum...
-        </div>
+        <StatePanel
+          variant="loading"
+          title="Memuat data pembukaan toko, kuota desa, pupuk subsidi, dan forum..."
+        />
       )}
 
       {/* TAB 1: Verifikasi Upgrade Penjual B2B */}
       {!isLoading && activeSubTab === 'toko' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-lt-border shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-lt-border bg-lt-surface-canvas flex items-center justify-between">
-              <div>
-                <h2 className="text-[14.5px] font-extrabold text-lt-neutral">
-                  Verifikasi Upgrade Penjual B2B
-                </h2>
-                <p className="text-[11.5px] text-lt-neutral-muted">
-                  Penjual Retail aktif instan; persetujuan B2B membuka akses serapan panen petani &amp; lelang lot partai.
-                </p>
-              </div>
+          <SurfaceCard
+            className="lg:col-span-8"
+            noPadding
+            title="Verifikasi Upgrade Penjual B2B"
+            subtitle="Penjual Retail aktif instan; persetujuan B2B membuka akses serapan panen petani & lelang lot partai."
+            headerRight={
               <span className="px-2.5 py-1 rounded-full bg-lt-primary-tint text-lt-primary text-[11px] font-bold">
                 {
                   applications.filter(
@@ -325,12 +316,15 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 }{' '}
                 Menunggu
               </span>
-            </div>
+            }
+          >
             <div className="divide-y divide-lt-surface-canvas">
               {applications.length === 0 ? (
-                <div className="p-8 text-center text-[12.5px] text-lt-neutral-muted">
-                  Belum ada pengajuan upgrade Penjual B2B saat ini.
-                </div>
+                <StatePanel
+                  compact
+                  variant="empty"
+                  title="Belum ada pengajuan upgrade Penjual B2B saat ini."
+                />
               ) : (
                 applications.map((app) => {
                   const isPending =
@@ -410,15 +404,14 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 })
               )}
             </div>
-          </div>
+          </SurfaceCard>
 
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-lt-border p-5 space-y-4 shadow-sm self-start">
-            <h2 className="text-[14.5px] font-extrabold text-lt-neutral">
-              Konfigurasi Wilayah Desa (Opsional)
-            </h2>
-            <p className="text-[12px] text-lt-neutral-muted">
-              Penjual Retail bebas membuka toko tanpa batas kuota. Atur parameter desa binaan di bawah ini bila diperlukan.
-            </p>
+          <SurfaceCard
+            className="lg:col-span-4 self-start"
+            bodyClassName="space-y-4"
+            title="Konfigurasi Wilayah Desa (Opsional)"
+            subtitle="Penjual Retail bebas membuka toko tanpa batas kuota. Atur parameter desa binaan di bawah ini bila diperlukan."
+          >
             <div>
               <label className="block text-[11px] font-bold text-lt-neutral-muted mb-1">Pilih Desa Binaan</label>
               <select
@@ -470,7 +463,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
             >
               {busyId === 'quota' ? 'Menyimpan...' : 'Simpan Konfigurasi Desa'}
             </button>
-          </div>
+          </SurfaceCard>
         </div>
       )}
 
@@ -478,7 +471,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
       {!isLoading && activeSubTab === 'forum-desa' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-5">
-            <div className="bg-white rounded-2xl border border-lt-border p-5 space-y-3 shadow-sm">
+            <SurfaceCard bodyClassName="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-[14.5px] font-extrabold text-lt-neutral">
                   Konfirmasi Pupuk Dari Dinas Pertanian
@@ -502,7 +495,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                       <span className="font-bold text-[12.5px] text-lt-neutral">
                         Desa {f.village_name} · {f.jenis_pupuk} ({f.jumlah_ton} Ton)
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-white border text-[10px] font-extrabold">
+                      <span className="px-2 py-0.5 rounded-full bg-lt-surface-card border border-lt-border text-[10px] font-extrabold">
                         {f.status}
                       </span>
                     </div>
@@ -558,24 +551,21 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                   Kirim Usulan ke Dinas
                 </button>
               </form>
-            </div>
+            </SurfaceCard>
           </div>
 
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-lt-border p-5 space-y-4 shadow-sm">
-            <div>
-              <h2 className="text-[15px] font-extrabold text-lt-neutral">
-                Forum Privat Petani &amp; PPL (Khusus Desa Terpilih)
-              </h2>
-              <p className="text-[11.5px] text-lt-neutral-muted">
-                Hanya petani di `village_id` terkait yang menerima siaran lokasi ambil pupuk &amp; diskusi ini.
-              </p>
-            </div>
+          <SurfaceCard
+            className="lg:col-span-7"
+            bodyClassName="space-y-4"
+            title="Forum Privat Petani & PPL (Khusus Desa Terpilih)"
+            subtitle="Hanya petani di `village_id` terkait yang menerima siaran lokasi ambil pupuk & diskusi ini."
+          >
             <form onSubmit={handlePublishVillagePost} className="p-4 rounded-xl bg-lt-primary-tint border border-lt-primary-border space-y-2.5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 <select
                   value={vfCategory}
                   onChange={(e) => setVfCategory(e.target.value as typeof vfCategory)}
-                  className="px-3 py-2 rounded-lg border border-lt-primary-border text-[12px] bg-white font-bold"
+                  className="px-3 py-2 rounded-lg border border-lt-primary-border text-[12px] bg-lt-surface-card font-bold"
                 >
                   <option value="INFO_PUPUK">Pengumuman Titik Ambil Pupuk</option>
                   <option value="ARAHAN_TANAM">Arahan Tanam &amp; Dosis</option>
@@ -588,7 +578,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                     value={vfPickupPoint}
                     onChange={(e) => setVfPickupPoint(e.target.value)}
                     placeholder="Lokasi titik ambil pupuk di desa"
-                    className="px-3 py-2 rounded-lg border border-lt-primary-border text-[12px] bg-white"
+                    className="px-3 py-2 rounded-lg border border-lt-primary-border text-[12px] bg-lt-surface-card"
                   />
                 )}
               </div>
@@ -597,14 +587,14 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 value={vfTitle}
                 onChange={(e) => setVfTitle(e.target.value)}
                 placeholder="Judul pengumuman / arahan desa..."
-                className="w-full px-3 py-2 rounded-lg border border-lt-primary-border text-[12.5px] bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-lt-primary-border text-[12.5px] bg-lt-surface-card"
               />
               <textarea
                 rows={2}
                 value={vfBody}
                 onChange={(e) => setVfBody(e.target.value)}
                 placeholder="Tulis instruksi jadwal ambil pupuk, syarat Poktan, atau solusi hama..."
-                className="w-full px-3 py-2 rounded-lg border border-lt-primary-border text-[12.5px] bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-lt-primary-border text-[12.5px] bg-lt-surface-card"
               />
               <button
                 type="submit"
@@ -636,14 +626,14 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 </div>
               ))}
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       )}
 
       {/* TAB 3: Forum Khusus Antar-Penyuluh */}
       {!isLoading && activeSubTab === 'antar-ppl' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handlePublishPplPost} className="lg:col-span-5 bg-white rounded-2xl border border-lt-border p-5 space-y-3 shadow-sm">
+          <form onSubmit={handlePublishPplPost} className="lg:col-span-5 bg-lt-surface-card rounded-xl border border-lt-border p-5 space-y-3 shadow-sm">
             <h2 className="text-[15px] font-extrabold text-lt-neutral">
               Forum Khusus Antar-Penyuluh Lintas Desa
             </h2>
@@ -691,7 +681,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
 
           <div className="lg:col-span-7 space-y-3">
             {pplPosts.map((post) => (
-              <div key={post.id} className="bg-white rounded-2xl border border-lt-border p-4 space-y-2 shadow-sm">
+              <div key={post.id} className="bg-lt-surface-card rounded-xl border border-lt-border p-4 space-y-2 shadow-sm">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="px-2.5 py-0.5 rounded-full bg-lt-primary-tint text-lt-primary text-[10.5px] font-extrabold">
                     {post.komoditas} · {post.bpp_kecamatan}

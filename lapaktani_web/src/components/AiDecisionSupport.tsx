@@ -8,6 +8,7 @@ import {
   type RagSynthesisResult,
 } from '../services/api';
 import { isPlotCritical } from '../utils/monitoringHelpers';
+import { PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface AiDecisionSupportProps {
   plots: LandPlotRecord[];
@@ -174,22 +175,13 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <section className="rounded-2xl bg-lt-surface-card border border-lt-border border-l-4 border-l-lt-primary p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-lt-primary-tint border border-lt-primary-border text-[11px] font-bold text-lt-primary">
-              <span className="material-symbols-outlined text-[15px] text-lt-primary">psychology</span>
-              Eksklusif Penyuluh BPP · Kabupaten Sumenep
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-lt-neutral">
-              AI Decision Support (RAG) &amp; Pengiriman Arahan Ganda
-            </h1>
-            <p className="text-lt-neutral-muted text-[13px] leading-relaxed">
-              Ambil konteks langsung dari sensor 8-in-1, laporan hama OPT, dan catatan harian petani, lalu kirimkan keputusan agronomis ke Dinas Pertanian maupun Petani/Poktan di aplikasi mobile.
-            </p>
-          </div>
-          {selectedPlot && (
+      <PageHeader
+        eyebrow="Eksklusif Penyuluh BPP · Kabupaten Sumenep"
+        eyebrowIcon="psychology"
+        title="AI Decision Support (RAG) & Pengiriman Arahan Ganda"
+        subtitle="Ambil konteks langsung dari sensor 8-in-1, laporan hama OPT, dan catatan harian petani, lalu kirimkan keputusan agronomis ke Dinas Pertanian maupun Petani/Poktan di aplikasi mobile."
+        actions={
+          selectedPlot ? (
             <button
               type="button"
               onClick={() => onInspectPlot(selectedPlot)}
@@ -198,22 +190,23 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
               <span className="material-symbols-outlined text-[17px]">visibility</span>
               Inspeksi Lahan Desa {selectedPlot.nama_desa}
             </button>
-          )}
-        </div>
-      </section>
+          ) : undefined
+        }
+      />
 
       {/* Main Split Workbench */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Retrieval Context & Synthesizer */}
-        <div className="xl:col-span-5 bg-white rounded-2xl border border-lt-border p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[14px] font-extrabold text-lt-neutral uppercase tracking-wide">
-              1. Konteks Telemetri Lahan (Retrieval)
-            </h2>
+        <SurfaceCard
+          className="xl:col-span-5"
+          bodyClassName="space-y-4"
+          title="1. Konteks Telemetri Lahan (Retrieval)"
+          headerRight={
             <span className="px-2.5 py-0.5 rounded-full bg-lt-primary-tint text-lt-primary text-[11px] font-extrabold">
               {sortedPlots.length} Plot Terpantau
             </span>
-          </div>
+          }
+        >
 
           <div>
             <label className="block text-[11.5px] font-bold text-lt-neutral-muted uppercase mb-1.5">
@@ -249,29 +242,29 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-[11.5px]">
-                <div className="p-2 rounded-lg bg-white border border-lt-border">
+                <div className="p-2 rounded-lg bg-lt-surface-card border border-lt-border">
                   <span className="text-lt-neutral-muted block text-[10px] font-bold">pH Tanah</span>
                   <span className="font-mono font-extrabold text-lt-neutral">{selectedPlot.ph}</span>
                 </div>
-                <div className="p-2 rounded-lg bg-white border border-lt-border">
+                <div className="p-2 rounded-lg bg-lt-surface-card border border-lt-border">
                   <span className="text-lt-neutral-muted block text-[10px] font-bold">Kelembapan</span>
                   <span className="font-mono font-extrabold text-lt-neutral">{selectedPlot.moisture}%</span>
                 </div>
-                <div className="p-2 rounded-lg bg-white border border-lt-border">
+                <div className="p-2 rounded-lg bg-lt-surface-card border border-lt-border">
                   <span className="text-lt-neutral-muted block text-[10px] font-bold">Fertilitas</span>
                   <span className="font-mono font-extrabold text-lt-neutral">{selectedPlot.fertility}/100</span>
                 </div>
-                <div className="p-2 rounded-lg bg-white border border-lt-border">
+                <div className="p-2 rounded-lg bg-lt-surface-card border border-lt-border">
                   <span className="text-lt-neutral-muted block text-[10px] font-bold">NPK (mg/kg)</span>
                   <span className="font-mono font-bold text-lt-neutral">
                     {selectedPlot.nitrogen}/{selectedPlot.phosphorus}/{selectedPlot.potassium}
                   </span>
                 </div>
-                <div className="p-2 rounded-lg bg-white border border-lt-border">
+                <div className="p-2 rounded-lg bg-lt-surface-card border border-lt-border">
                   <span className="text-lt-neutral-muted block text-[10px] font-bold">EC / Konduktivitas</span>
                   <span className="font-mono font-bold text-lt-neutral">{selectedPlot.conductivity} uS</span>
                 </div>
-                <div className="p-2 rounded-lg bg-white border border-lt-border">
+                <div className="p-2 rounded-lg bg-lt-surface-card border border-lt-border">
                   <span className="text-lt-neutral-muted block text-[10px] font-bold">Kondisi Air</span>
                   <span className="font-bold text-lt-neutral capitalize">{selectedPlot.kondisi_air}</span>
                 </div>
@@ -320,12 +313,12 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
               </div>
             </div>
           )}
-        </div>
+        </SurfaceCard>
 
         {/* Right: Dual-Target Composer & Dispatch */}
         <form
           onSubmit={handleDispatch}
-          className="xl:col-span-7 bg-white rounded-2xl border border-lt-border p-5 shadow-sm space-y-4"
+          className="xl:col-span-7 bg-lt-surface-card rounded-xl border border-lt-border p-5 shadow-sm space-y-4"
         >
           <div className="flex items-center justify-between">
             <h2 className="text-[14px] font-extrabold text-lt-neutral uppercase tracking-wide">
@@ -346,7 +339,7 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
               value={decisionSummary}
               onChange={(e) => setDecisionSummary(e.target.value)}
               placeholder="Klik 'Sintesis Keputusan Agronomi (RAG)' di sebelah kiri atau tulis keputusan agronomis..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-lt-surface-canvas border border-lt-border text-[13px] text-lt-neutral focus:bg-white focus:border-lt-primary outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-lt-surface-canvas border border-lt-border text-[13px] text-lt-neutral focus:bg-lt-surface-card focus:border-lt-primary outline-none"
             />
           </div>
 
@@ -360,7 +353,7 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
               value={actionPlan}
               onChange={(e) => setActionPlan(e.target.value)}
               placeholder="Rincian langkah teknis untuk petani (dosis Dolomit/NPK/mulsa) serta pengajuan dukungan ke Dinas Pertanian..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-lt-surface-canvas border border-lt-border text-[13px] text-lt-neutral focus:bg-white focus:border-lt-primary outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-lt-surface-canvas border border-lt-border text-[13px] text-lt-neutral focus:bg-lt-surface-card focus:border-lt-primary outline-none"
             />
           </div>
 
@@ -369,7 +362,7 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
             <div className="text-[11.5px] font-extrabold text-lt-neutral uppercase tracking-wider">
               Target Penerima Keputusan (Bisa Pilih Keduanya)
             </div>
-            <label className="flex items-start gap-3 p-2.5 rounded-xl bg-white border border-lt-border cursor-pointer hover:border-lt-primary">
+            <label className="flex items-start gap-3 p-2.5 rounded-xl bg-lt-surface-card border border-lt-border cursor-pointer hover:border-lt-primary">
               <input
                 type="checkbox"
                 checked={sendToDinas}
@@ -386,7 +379,7 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
               </div>
             </label>
 
-            <label className="flex items-start gap-3 p-2.5 rounded-xl bg-white border border-lt-border cursor-pointer hover:border-lt-primary">
+            <label className="flex items-start gap-3 p-2.5 rounded-xl bg-lt-surface-card border border-lt-border cursor-pointer hover:border-lt-primary">
               <input
                 type="checkbox"
                 checked={sendToFarmers}
@@ -407,7 +400,7 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
           <button
             type="submit"
             disabled={isDispatching}
-            className="w-full py-3 px-4 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white font-extrabold text-[13.5px] flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-60"
+            className="w-full py-3 px-4 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white font-extrabold text-[13.5px] flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-60"
           >
             <span className="material-symbols-outlined text-[19px]">send</span>
             <span>
@@ -424,24 +417,20 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
       </div>
 
       {/* Dispatched History Table */}
-      <div className="bg-white rounded-2xl border border-lt-border shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-lt-border bg-lt-surface-canvas flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[14px] font-extrabold text-lt-neutral uppercase tracking-wide">
-              Riwayat Keputusan RAG Terkirim
-            </h2>
-            <p className="text-[12px] text-lt-neutral-muted">
-              Pantau status pembacaan oleh Dinas Pertanian dan penerapan oleh Petani Desa
-            </p>
-          </div>
+      <SurfaceCard
+        noPadding
+        title="Riwayat Keputusan RAG Terkirim"
+        subtitle="Pantau status pembacaan oleh Dinas Pertanian dan penerapan oleh Petani Desa"
+        headerRight={
           <button
             type="button"
             onClick={() => void loadReports()}
-            className="px-3 py-1.5 rounded-xl bg-white border border-lt-border hover:border-lt-primary text-[12px] font-bold text-lt-neutral"
+            className="px-3 py-1.5 rounded-xl bg-lt-surface-card border border-lt-border hover:border-lt-primary text-[12px] font-bold text-lt-neutral"
           >
             Muat Ulang
           </button>
-        </div>
+        }
+      >
 
         <div className="overflow-x-auto">
           <table className="w-full text-[12.5px] text-left">
@@ -456,14 +445,22 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
             <tbody className="divide-y divide-lt-surface-canvas">
               {isLoadingReports ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-lt-neutral-muted">
-                    Memuat riwayat keputusan RAG...
+                  <td colSpan={4}>
+                    <StatePanel
+                      compact
+                      variant="loading"
+                      title="Memuat riwayat keputusan RAG..."
+                    />
                   </td>
                 </tr>
               ) : reports.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-lt-neutral-muted">
-                    Belum ada keputusan RAG yang dikirimkan.
+                  <td colSpan={4}>
+                    <StatePanel
+                      compact
+                      variant="empty"
+                      title="Belum ada keputusan RAG yang dikirimkan."
+                    />
                   </td>
                 </tr>
               ) : (
@@ -513,7 +510,7 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </SurfaceCard>
     </div>
   );
 };

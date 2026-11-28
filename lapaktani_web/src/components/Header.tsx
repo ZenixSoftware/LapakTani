@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
     currentUser?.role?.toLowerCase() === 'superadmin' || currentUser?.role_id === 6;
 
   return (
-    <header className="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md z-40 border-b border-lt-border flex items-center justify-between px-4 lg:px-8">
+    <header className="fixed top-0 left-0 right-0 h-16 bg-lt-surface-card/95 backdrop-blur-md z-40 border-b border-lt-border flex items-center justify-between px-4 lg:px-8">
       <div className="flex items-center gap-3 w-64 lg:w-72 flex-shrink-0">
         <div className="w-10 h-10 rounded-xl bg-lt-primary flex items-center justify-center text-white shadow-sm ">
           <span className="material-symbols-outlined text-[24px]">eco</span>
@@ -65,13 +65,13 @@ export const Header: React.FC<HeaderProps> = ({
             search
           </span>
           <input
-            className="w-full h-10 pl-11 pr-4 rounded-xl bg-lt-surface-canvas border border-lt-border text-[13px] text-lt-neutral placeholder-lt-neutral-subtle focus:bg-white focus:border-lt-primary focus:ring-2 focus:ring-lt-primary/20 transition-all outline-none"
+            className="w-full h-10 pl-11 pr-4 rounded-xl bg-lt-surface-canvas border border-lt-border text-[13px] text-lt-neutral placeholder-lt-neutral-subtle focus:bg-lt-surface-card focus:border-lt-primary focus:ring-2 focus:ring-lt-primary/20 transition-all outline-none"
             placeholder="Cari desa Sumenep, Poktan, komoditas, atau NIK petani..."
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
-          <div className="hidden lg:flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center gap-1 text-[10.5px] font-bold bg-white px-2 py-0.5 rounded-md border border-lt-border text-lt-primary-dark">
+          <div className="hidden lg:flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center gap-1 text-[10.5px] font-bold bg-lt-surface-card px-2 py-0.5 rounded-md border border-lt-border text-lt-primary-dark">
             <span className="w-1.5 h-1.5 rounded-full bg-lt-primary animate-pulse"></span>
             Live API
           </div>

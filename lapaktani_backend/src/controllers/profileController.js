@@ -267,6 +267,10 @@ const getMyProfile = async (req, res) => {
         u.role, 
         u.role_id, 
         u.is_verified,
+        u.admin_tier,
+        u.is_b2b_verified,
+        sa.b2b_status,
+        sa.nama_toko,
         COALESCE(up.full_name, u.full_name) AS full_name,
         up.nik_number, 
         up.village_id, 
@@ -282,6 +286,7 @@ const getMyProfile = async (req, res) => {
       LEFT JOIN user_profiles up ON u.id = up.user_id
       LEFT JOIN farmer_profiles fp ON u.id = fp.user_id
       LEFT JOIN farms f ON u.id = f.farmer_id
+      LEFT JOIN store_applications sa ON u.id = sa.user_id
       WHERE u.id = ? 
       LIMIT 1`,
       [userId]
@@ -294,7 +299,10 @@ const getMyProfile = async (req, res) => {
       });
     }
 
-    const profile = { ...rows[0] };
+    const profile = {
+      ...rows[0],
+      is_b2b_verified: Boolean(rows[0].is_b2b_verified)
+    };
     if (profile.nik_number) {
       profile.nik_number = decryptData(profile.nik_number);
       profile.nik_masked = maskNik(profile.nik_number);

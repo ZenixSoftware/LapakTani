@@ -313,7 +313,7 @@ export function App() {
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-[60] px-4 py-3 rounded-xl shadow-lg border text-[13px] font-semibold flex items-center gap-2.5 transition-all ${
+          className={`fixed bottom-5 right-5 z-[60] px-4 py-3 rounded-xl shadow-md border text-[13px] font-semibold flex items-center gap-2.5 transition-all ${
             toast.type === 'success'
               ? 'bg-lt-primary text-white border-lt-primary-dark'
               : toast.type === 'error'
@@ -366,7 +366,7 @@ export function App() {
                     className={`shrink-0 py-2 px-3 rounded-xl text-[12px] font-bold transition-all ${
                       active
                         ? 'bg-lt-primary text-white shadow-sm'
-                        : 'bg-white text-lt-neutral border border-lt-border'
+                        : 'bg-lt-surface-card text-lt-neutral border border-lt-border'
                     }`}
                   >
                     {tab.label}

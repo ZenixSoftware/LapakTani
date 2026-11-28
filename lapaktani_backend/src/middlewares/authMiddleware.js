@@ -35,6 +35,7 @@ const signUserToken = (userPayload = {}, options = {}) => {
     role_id: resolvedRoleId,
     role: ROLE_ID_MAP[resolvedRoleId] || normalizedRole,
     admin_tier: userPayload.admin_tier || null,
+    is_b2b_verified: Boolean(userPayload.is_b2b_verified),
     is_chairman: Boolean(userPayload.is_chairman),
   };
 

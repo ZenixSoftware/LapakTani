@@ -161,7 +161,7 @@ const createB2BOrder = async (req, res) => {
       });
     }
 
-    const { commodity_id, total_quota_kg, buyer_name, deadline } = req.body;
+    const { commodity_id, total_quota_kg, buyer_name, deadline } = req.body || {};
 
     if (!commodity_id || !total_quota_kg || !buyer_name || !deadline) {
       return res.status(400).json({
@@ -300,7 +300,7 @@ const allocateQuota = async (req, res) => {
       });
     }
 
-    const { b2b_order_id, allocations } = req.body;
+    const { b2b_order_id, allocations } = req.body || {};
 
     if (!b2b_order_id || !Array.isArray(allocations) || allocations.length === 0) {
       connection.release();
@@ -438,7 +438,7 @@ const allocateQuota = async (req, res) => {
       }
     });
   } catch (error) {
-    await connection.rollback();
+    await connection.rollback().catch(() => {});
     connection.release();
     console.error('[POKTAN] Error allocating quota:', error.message);
     return res.status(500).json({
@@ -550,7 +550,7 @@ const settleB2BOrder = async (req, res) => {
       agreed_price_per_kg,
       settlement_notes,
       status: requestedStatus
-    } = req.body;
+    } = req.body || {};
 
     const poktan = await getUserPoktanInfo(userId);
     if (!poktan) {
@@ -683,9 +683,10 @@ const settleB2BOrder = async (req, res) => {
     // 3. Calculate and disburse refund for buyer if deficit exists
     let buyerUserId = order.buyer_id;
     if (!buyerUserId) {
+      const firstWord = String(order.buyer_name || '').trim().split(' ')[0];
       const [buyerRows] = await connection.query(
         "SELECT id FROM users WHERE full_name = ? OR email LIKE ? OR role = 'pembeli' ORDER BY role = 'pembeli' DESC LIMIT 1",
-        [order.buyer_name, `%${order.buyer_name.split(' ')[0]}%`]
+        [order.buyer_name || '', `%${firstWord}%`]
       );
       if (buyerRows.length > 0) {
         buyerUserId = buyerRows[0].id;
@@ -767,7 +768,7 @@ const settleB2BOrder = async (req, res) => {
       }
     });
   } catch (error) {
-    await connection.rollback();
+    await connection.rollback().catch(() => {});
     console.error('[POKTAN] Error during B2B settlement:', error.message);
     return res.status(500).json({
       success: false,

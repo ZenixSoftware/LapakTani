@@ -156,7 +156,7 @@ export const WebDirectMessageDrawer: React.FC<WebDirectMessageDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]">
-      <div className="w-full max-w-3xl bg-white h-full shadow-2xl border-l border-lt-border flex flex-col">
+      <div className="w-full max-w-3xl bg-lt-surface-card h-full shadow-md border-l border-lt-border flex flex-col">
         {/* Header */}
         <div className="px-5 py-4 bg-lt-surface-card border-b border-lt-border border-l-4 border-l-lt-primary flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -238,7 +238,7 @@ export const WebDirectMessageDrawer: React.FC<WebDirectMessageDrawerProps> = ({
                       title: 'Audit Super Admin ↔ Penjual',
                     })
                   }
-                  className="px-3 py-1.5 rounded-xl bg-white border border-lt-border text-lt-neutral text-[11.5px] font-bold flex items-center gap-1.5 hover:border-lt-primary"
+                  className="px-3 py-1.5 rounded-xl bg-lt-surface-card border border-lt-border text-lt-neutral text-[11.5px] font-bold flex items-center gap-1.5 hover:border-lt-primary"
                 >
                   <span className="material-symbols-outlined text-[15px]">storefront</span>
                   DM Penjual
@@ -294,7 +294,7 @@ export const WebDirectMessageDrawer: React.FC<WebDirectMessageDrawerProps> = ({
                       title: 'Koordinasi Penyuluh ↔ Penjual',
                     })
                   }
-                  className="px-3 py-1.5 rounded-xl bg-white border border-lt-border text-lt-neutral text-[11.5px] font-bold flex items-center gap-1.5 hover:border-lt-primary"
+                  className="px-3 py-1.5 rounded-xl bg-lt-surface-card border border-lt-border text-lt-neutral text-[11.5px] font-bold flex items-center gap-1.5 hover:border-lt-primary"
                 >
                   <span className="material-symbols-outlined text-[15px]">storefront</span>
                   DM Penjual
@@ -312,7 +312,7 @@ export const WebDirectMessageDrawer: React.FC<WebDirectMessageDrawerProps> = ({
                     title: `DM — ${c.full_name}`,
                   })
                 }
-                className="px-2.5 py-1.5 rounded-xl bg-white border border-lt-border hover:border-lt-primary text-[11px] font-semibold text-lt-neutral flex items-center gap-1.5"
+                className="px-2.5 py-1.5 rounded-xl bg-lt-surface-card border border-lt-border hover:border-lt-primary text-[11px] font-semibold text-lt-neutral flex items-center gap-1.5"
               >
                 <span className="w-2 h-2 rounded-full bg-lt-primary"></span>
                 <span>{c.full_name}</span>
@@ -380,7 +380,7 @@ export const WebDirectMessageDrawer: React.FC<WebDirectMessageDrawerProps> = ({
               </div>
             ) : (
               <>
-                <div className="px-4 py-3 bg-white border-b border-lt-border">
+                <div className="px-4 py-3 bg-lt-surface-card border-b border-lt-border">
                   <div className="text-[13px] font-extrabold text-lt-neutral">
                     {activeConv.other_participant?.full_name || activeConv.title}
                   </div>
@@ -415,7 +415,7 @@ export const WebDirectMessageDrawer: React.FC<WebDirectMessageDrawerProps> = ({
                                 ? 'bg-lt-tertiary-tint border border-lt-tertiary-border text-lt-tertiary-text'
                                 : isMe
                                   ? 'bg-lt-primary text-white'
-                                  : 'bg-white border border-lt-border text-lt-neutral'
+                                  : 'bg-lt-surface-card border border-lt-border text-lt-neutral'
                             }`}
                           >
                             {!isMe && (
@@ -443,14 +443,14 @@ export const WebDirectMessageDrawer: React.FC<WebDirectMessageDrawerProps> = ({
 
                 <form
                   onSubmit={handleSend}
-                  className="p-3 bg-white border-t border-lt-border flex items-center gap-2"
+                  className="p-3 bg-lt-surface-card border-t border-lt-border flex items-center gap-2"
                 >
                   <input
                     type="text"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="Tulis pesan DM koordinasi..."
-                    className="flex-1 px-3.5 py-2 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12.5px] focus:bg-white focus:border-lt-primary outline-none"
+                    className="flex-1 px-3.5 py-2 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12.5px] focus:bg-lt-surface-card focus:border-lt-primary outline-none"
                   />
                   <button
                     type="submit"

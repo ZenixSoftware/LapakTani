@@ -8,6 +8,7 @@ import '../../core/services/api_service.dart';
 import '../../core/services/region_service.dart';
 import '../../core/services/user_session.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/lapaktani_ui.dart';
 import '../navigation/role_based_app_shell.dart';
 import 'auth_repository.dart';
 
@@ -573,30 +574,10 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Aktivasi Toko Penjual Retail',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              'Buka Lapak Instan Tanpa Kuota Desa',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: const LapakTaniAppBar(
+        title: 'Aktivasi Toko Penjual Retail',
+        subtitle: 'Buka Lapak Instan Tanpa Kuota Desa',
       ),
       body: _isLoading
           ? const Center(
@@ -652,13 +633,7 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
     final villageDisplay =
         _selectedVillage?.displayName ?? 'Desa Terpilih';
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outline),
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -982,13 +957,7 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
   }
 
   Widget _buildStepTwo() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outline),
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1011,12 +980,23 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             isExpanded: true,
-            initialValue: _selectedType,
+            initialValue: const {
+              'WARUNG_SEMBAKO',
+              'POKTAN',
+              'KOPERASI',
+              'PENGEPUL_DESA',
+            }.contains(_selectedType)
+                ? _selectedType
+                : 'WARUNG_SEMBAKO',
             decoration: const InputDecoration(
               labelText: 'Tipe Pengelola Toko',
               border: OutlineInputBorder(),
             ),
             items: const [
+              DropdownMenuItem(
+                value: 'WARUNG_SEMBAKO',
+                child: Text('Warung / Toko Retail Sembako'),
+              ),
               DropdownMenuItem(value: 'POKTAN', child: Text('Unit Usaha Poktan')),
               DropdownMenuItem(value: 'KOPERASI', child: Text('Koperasi Tani')),
               DropdownMenuItem(

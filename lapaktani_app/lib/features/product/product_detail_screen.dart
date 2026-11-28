@@ -290,13 +290,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,12 +311,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Beli Langsung',
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.neutral,
+                    Expanded(
+                      child: Text(
+                        'Beli Langsung',
+                        style: GoogleFonts.inter(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.neutral,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -1679,11 +1688,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               const SizedBox(width: 14),
               const Icon(LucideIcons.package, size: 12, color: AppColors.neutralSubtle),
               const SizedBox(width: 4),
-              Text(
-                '48 total barang',
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  color: AppColors.neutralMuted,
+              Expanded(
+                child: Text(
+                  '48 total barang',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    color: AppColors.neutralMuted,
+                  ),
                 ),
               ),
             ],
@@ -1834,7 +1847,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
@@ -1843,12 +1856,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               color: AppColors.neutralMuted,
             ),
           ),
-          Text(
-            value,
-            style: GoogleFonts.inter(
-              fontSize: 11.5,
-              fontWeight: isGreen ? FontWeight.w700 : FontWeight.w600,
-              color: isGreen ? AppColors.primary : AppColors.neutral,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: isGreen ? FontWeight.w700 : FontWeight.w600,
+                color: isGreen ? AppColors.primary : AppColors.neutral,
+              ),
             ),
           ),
         ],
@@ -2128,6 +2147,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               children: [
                                 Text(
                                   'Beli langsung',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -2136,6 +2157,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ),
                                 Text(
                                   'dengan voucher',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.inter(
                                     fontSize: 9,
                                     color: AppColors.neutralMuted,

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lapaktani_app/core/services/api_service.dart';
 import 'package:lapaktani_app/core/services/user_session.dart';
 import 'package:lapaktani_app/core/theme/app_colors.dart';
 import 'package:lapaktani_app/core/widgets/custom_soft_card.dart';
+import 'package:lapaktani_app/core/widgets/lapaktani_ui.dart';
 import 'package:lapaktani_app/features/auth/auth_repository.dart';
 import 'package:lapaktani_app/features/chat/screens/chat_list_screen.dart';
 import 'package:lapaktani_app/features/navigation/role_based_app_shell.dart';
@@ -32,6 +34,11 @@ class _PoktanMainShellState extends State<PoktanMainShell> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    final user = UserSession().currentUser ?? AuthRepository().currentUser;
+    final role = (user?.role ?? '').toLowerCase();
+    if (user?.roleId == 3 || role == 'admin') {
+      ApiService().refreshCurrentUser();
+    }
   }
 
   @override
@@ -218,18 +225,9 @@ class _PoktanMembersTabState extends State<PoktanMembersTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0.5,
+      appBar: LapakTaniAppBar(
+        title: 'Anggota Mitra Tani',
         automaticallyImplyLeading: false,
-        title: Text(
-          'Anggota Mitra Tani / Poktan',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.neutral,
-          ),
-        ),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.messageSquare, color: AppColors.primary, size: 20),
@@ -285,14 +283,19 @@ class _PoktanMembersTabState extends State<PoktanMembersTab> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              _poktanName,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                            Expanded(
+                              child: Text(
+                                _poktanName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
@@ -513,18 +516,9 @@ class PoktanProfileTab extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0.5,
+      appBar: LapakTaniAppBar(
+        title: 'Profil Pengurus Mitra Tani',
         automaticallyImplyLeading: false,
-        title: Text(
-          'Profil Pengurus Mitra Tani',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.neutral,
-          ),
-        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: AppColors.error, size: 22),
@@ -537,26 +531,14 @@ class PoktanProfileTab extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           // PROFILE HEADER CARD
-          Container(
+          LapakTaniCard(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.shadowFaint,
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
             child: Column(
               children: [
-                CircleAvatar(
+                const CircleAvatar(
                   radius: 36,
                   backgroundColor: AppColors.primaryTint,
-                  child: const Icon(
+                  child: Icon(
                     Icons.account_balance,
                     size: 36,
                     color: AppColors.primary,
@@ -565,6 +547,7 @@ class PoktanProfileTab extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   name,
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -572,24 +555,16 @@ class PoktanProfileTab extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryTint,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    'Ketua Mitra Tani • Terverifikasi',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
-                  ),
+                const LapakTaniStatusPill(
+                  label: 'Ketua Mitra Tani • Terverifikasi',
+                  backgroundColor: AppColors.primaryTint,
+                  textColor: AppColors.primary,
+                  fontSize: 11,
                 ),
                 const SizedBox(height: 12),
                 Text(
                   'Mitra Tani Makmur • Desa Lembang',
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12.5,
                     color: AppColors.neutralMuted,
@@ -598,6 +573,7 @@ class PoktanProfileTab extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '$email | $phone',
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     color: AppColors.neutralSubtle,

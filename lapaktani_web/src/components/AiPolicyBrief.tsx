@@ -16,6 +16,8 @@ import {
   getPlotFertilityStatus,
   isPlotCritical,
 } from '../utils/monitoringHelpers';
+import { cssVar, LT } from '../theme/tokens';
+import { KpiCard, PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface AiPolicyBriefProps {
   plots: LandPlotRecord[];
@@ -209,6 +211,13 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
       )
       .join('');
 
+    const cNeutral = cssVar(LT.neutral);
+    const cPrimary = cssVar(LT.primary);
+    const cPrimaryDark = cssVar(LT.primaryDark);
+    const cMuted = cssVar(LT.neutralMuted);
+    const cBorder = cssVar(LT.border);
+    const cSurfaceCard = cssVar(LT.surfaceCard);
+
     const win = window.open('', '_blank', 'width=960,height=800');
     if (!win) return;
     win.document.write(`<!DOCTYPE html>
@@ -216,13 +225,13 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
       <head>
         <title>AI Policy Brief - LapakTani &amp; BPP Kab. Sumenep</title>
         <style>
-          body { font-family: Arial, sans-serif; color: #131f18; padding: 36px; line-height: 1.6; }
-          h1 { color: #0D5136; border-bottom: 3px solid #166534; padding-bottom: 8px; margin-bottom: 6px; }
-          h2 { color: #166534; margin-top: 24px; font-size: 16px; }
-          .meta { color: #475569; font-size: 12px; margin-bottom: 20px; }
+          body { font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: ${cNeutral}; padding: 36px; line-height: 1.6; }
+          h1 { color: ${cPrimaryDark}; border-bottom: 3px solid ${cPrimary}; padding-bottom: 8px; margin-bottom: 6px; }
+          h2 { color: ${cPrimary}; margin-top: 24px; font-size: 16px; }
+          .meta { color: ${cMuted}; font-size: 12px; margin-bottom: 20px; }
           table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
-          th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; vertical-align: top; }
-          th { background: #0D5136; color: #ffffff; }
+          th, td { border: 1px solid ${cBorder}; padding: 8px 10px; text-align: left; vertical-align: top; }
+          th { background: ${cPrimary}; color: ${cSurfaceCard}; }
         </style>
       </head>
       <body>
@@ -257,87 +266,74 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-wider text-lt-primary">
-            <span className="material-symbols-outlined text-[16px]">psychology</span>
-            Decision Support System &bull; BPP Kabupaten Sumenep
-          </div>
-          <h1 className="text-2xl font-extrabold text-lt-neutral mt-0.5">
-            AI Policy Brief &amp; Zonasi Komoditas
-          </h1>
-          <p className="text-[13px] text-lt-neutral-muted">
-            Ringkasan rekomendasi kebijakan pemupukan berimbang, alokasi subsidi NPK/Dolomit, dan prioritas irigasi berdasarkan agregasi data sensor 8-in-1 Sumenep.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={focus}
-            onChange={(e) => setFocus(e.target.value as PolicyFocus)}
-            className="px-3 py-2 rounded-xl bg-white border border-lt-border text-[12.5px] font-bold text-lt-neutral"
-          >
-            <option value="semua">Semua Pilar Kebijakan</option>
-            <option value="pemupukan">Fokus Pemupukan &amp; pH</option>
-            <option value="irigasi">Fokus Irigasi &amp; Pompa</option>
-            <option value="zonasi">Fokus Zonasi Komoditas</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => {
-              onRefresh();
-              void loadDinasInbox();
-              setGeneratedAt(
-                new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
-              );
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white text-[12.5px] font-bold shadow-sm transition-colors"
-          >
-            <span className="material-symbols-outlined text-[17px]">auto_awesome</span>
-            Sintesis Ulang Brief
-          </button>
-          <button
-            type="button"
-            onClick={handlePrintBrief}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-tertiary hover:bg-lt-tertiary-tint text-lt-neutral border border-lt-tertiary-border text-[12.5px] font-bold shadow-sm transition-colors"
-          >
-            <span className="material-symbols-outlined text-[17px]">print</span>
-            Cetak Policy Brief
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Decision Support System • BPP Kabupaten Sumenep"
+        eyebrowIcon="psychology"
+        title="AI Policy Brief & Zonasi Komoditas"
+        subtitle="Ringkasan rekomendasi kebijakan pemupukan berimbang, alokasi subsidi NPK/Dolomit, dan prioritas irigasi berdasarkan agregasi data sensor 8-in-1 Sumenep."
+        actions={
+          <>
+            <select
+              value={focus}
+              onChange={(e) => setFocus(e.target.value as PolicyFocus)}
+              className="px-3 py-2 rounded-xl bg-lt-surface-card border border-lt-border text-[12.5px] font-bold text-lt-neutral"
+            >
+              <option value="semua">Semua Pilar Kebijakan</option>
+              <option value="pemupukan">Fokus Pemupukan &amp; pH</option>
+              <option value="irigasi">Fokus Irigasi &amp; Pompa</option>
+              <option value="zonasi">Fokus Zonasi Komoditas</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                onRefresh();
+                void loadDinasInbox();
+                setGeneratedAt(
+                  new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white text-[12.5px] font-bold shadow-sm transition-colors"
+            >
+              <span className="material-symbols-outlined text-[17px]">auto_awesome</span>
+              Sintesis Ulang Brief
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintBrief}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-tertiary hover:bg-lt-tertiary-tint text-lt-neutral border border-lt-tertiary-border text-[12.5px] font-bold shadow-sm transition-colors"
+            >
+              <span className="material-symbols-outlined text-[17px]">print</span>
+              Cetak Policy Brief
+            </button>
+          </>
+        }
+      />
 
       {/* Kotak Masuk Eskalasi RAG dari Penyuluh BPP (Eksklusif Dinas Pertanian) */}
-      <div className="bg-lt-surface-card rounded-2xl border border-lt-border shadow-sm overflow-hidden">
-        <div className="px-5 py-4 bg-lt-surface-card border-b border-lt-border border-l-4 border-l-lt-primary flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-lt-primary-tint text-lt-primary flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[20px]">inbox</span>
-            </span>
-            <div>
-              <h2 className="text-[15px] font-extrabold text-lt-neutral">
-                Kotak Masuk Rekomendasi &amp; Eskalasi RAG Penyuluh BPP Sumenep
-              </h2>
-              <p className="text-[11.5px] text-lt-neutral-muted">
-                Laporan keputusan lapangan terverifikasi Penyuluh untuk tindak lanjut subsidi, pompa air, dan intervensi Dinas Pertanian
-              </p>
-            </div>
-          </div>
+      <SurfaceCard
+        noPadding
+        accent="primary"
+        title="Kotak Masuk Rekomendasi & Eskalasi RAG Penyuluh BPP Sumenep"
+        subtitle="Laporan keputusan lapangan terverifikasi Penyuluh untuk tindak lanjut subsidi, pompa air, dan intervensi Dinas Pertanian"
+        headerRight={
           <span className="px-3 py-1 rounded-full bg-lt-tertiary-tint text-lt-tertiary-text border border-lt-tertiary-border text-[11px] font-extrabold">
             {dinasReports.length} Laporan Masuk
           </span>
-        </div>
-
+        }
+      >
         <div className="p-4 space-y-3">
           {isLoadingInbox ? (
-            <div className="py-6 text-center text-[13px] text-lt-neutral-muted">
-              Memuat kotak masuk rekomendasi Penyuluh...
-            </div>
+            <StatePanel
+              compact
+              variant="loading"
+              title="Memuat kotak masuk rekomendasi Penyuluh..."
+            />
           ) : dinasReports.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-lt-neutral-muted">
-              Belum ada eskalasi keputusan RAG dari Penyuluh BPP untuk ditinjau Dinas.
-            </div>
+            <StatePanel
+              compact
+              variant="empty"
+              title="Belum ada eskalasi keputusan RAG dari Penyuluh BPP untuk ditinjau Dinas."
+            />
           ) : (
             dinasReports.map((rep) => {
               const isReviewed = rep.status === 'REVIEWED';
@@ -374,7 +370,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
                     </div>
                   </div>
 
-                  <pre className="whitespace-pre-wrap font-sans text-[12.5px] text-lt-neutral bg-white p-3 rounded-xl border border-lt-border">
+                  <pre className="whitespace-pre-wrap font-sans text-[12.5px] text-lt-neutral bg-lt-surface-card p-3 rounded-xl border border-lt-border">
                     {rep.action_plan}
                   </pre>
 
@@ -392,7 +388,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
                         setReviewNotesMap((prev) => ({ ...prev, [rep.id]: e.target.value }))
                       }
                       placeholder="Tambahkan arahan / nomor disposisi bantuan Dinas..."
-                      className="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-white border border-lt-border text-[12.5px] outline-none focus:border-lt-primary"
+                      className="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-lt-surface-card border border-lt-border text-[12.5px] outline-none focus:border-lt-primary"
                     />
                     <button
                       type="button"
@@ -413,71 +409,69 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
             })
           )}
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* 3 Strategic Pillar Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-lt-border p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-lt-primary-tint text-lt-primary text-[11px] font-extrabold">
-              Pilar 1 · Kesehatan Tanah
+        <KpiCard
+          label="Pilar 1 · Kesehatan Tanah"
+          icon="science"
+          tone="primary"
+          value={
+            <span className="text-xl font-extrabold font-sans">
+              pH {avgPh.toFixed(2)} · Subur {avgFertility.toFixed(0)}/100
             </span>
-            <span className="material-symbols-outlined text-lt-primary">science</span>
-          </div>
-          <div className="text-xl font-extrabold text-lt-neutral">
-            pH {avgPh.toFixed(2)} · Subur {avgFertility.toFixed(0)}/100
-          </div>
-          <p className="text-[12.5px] text-lt-neutral-muted mt-1.5 leading-relaxed">
-            {acidPlots.length} dari {totalPlots} plot terdeteksi memiliki pH masam (&lt; 6.0) dan memerlukan program subsidi dolomit &amp; bahan organik Poktan.
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-lt-border p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-lt-secondary-tint text-lt-secondary-dark text-[11px] font-extrabold">
-              Pilar 2 · Infrastruktur Air
+          }
+          sub={
+            <p className="text-[12.5px] text-lt-neutral-muted leading-relaxed">
+              {acidPlots.length} dari {totalPlots} plot terdeteksi memiliki pH masam (&lt; 6.0) dan memerlukan program subsidi dolomit &amp; bahan organik Poktan.
+            </p>
+          }
+        />
+        <KpiCard
+          label="Pilar 2 · Infrastruktur Air"
+          icon="water_drop"
+          tone="secondary"
+          value={
+            <span className="text-xl font-extrabold font-sans">
+              Lembab {avgMoisture.toFixed(1)}% · {nonIrrigatedCount} Non-Irigasi
             </span>
-            <span className="material-symbols-outlined text-lt-secondary">water_drop</span>
-          </div>
-          <div className="text-xl font-extrabold text-lt-neutral">
-            Lembab {avgMoisture.toFixed(1)}% · {nonIrrigatedCount} Non-Irigasi
-          </div>
-          <p className="text-[12.5px] text-lt-neutral-muted mt-1.5 leading-relaxed">
-            {dryPlots.length} plot berada di bawah ambang kelembaban 25%. Prioritaskan elektrifikasi pompa sumur bor pada lahan tadah hujan.
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-lt-border p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-lt-tertiary-tint text-lt-tertiary-text text-[11px] font-extrabold">
-              Pilar 3 · Intervensi Kritis
+          }
+          sub={
+            <p className="text-[12.5px] text-lt-neutral-muted leading-relaxed">
+              {dryPlots.length} plot berada di bawah ambang kelembaban 25%. Prioritaskan elektrifikasi pompa sumur bor pada lahan tadah hujan.
+            </p>
+          }
+        />
+        <KpiCard
+          label="Pilar 3 · Intervensi Kritis"
+          icon="verified"
+          tone="tertiary"
+          value={
+            <span className="text-xl font-extrabold font-sans">
+              {criticalPlots.length} Plot Prioritas Tinggi
             </span>
-            <span className="material-symbols-outlined text-lt-tertiary-text">verified</span>
-          </div>
-          <div className="text-xl font-extrabold text-lt-neutral">
-            {criticalPlots.length} Plot Prioritas Tinggi
-          </div>
-          <p className="text-[12.5px] text-lt-neutral-muted mt-1.5 leading-relaxed">
-            Diperlukan kunjungan pendampingan BPP dan penyaluran pupuk NPK tepat dosis agar produktivitas pra-panen tidak turun.
-          </p>
-        </div>
+          }
+          sub={
+            <p className="text-[12.5px] text-lt-neutral-muted leading-relaxed">
+              Diperlukan kunjungan pendampingan BPP dan penyaluran pupuk NPK tepat dosis agar produktivitas pra-panen tidak turun.
+            </p>
+          }
+        />
       </div>
 
       {/* Executive Policy Brief Document Card */}
-      <div className="bg-lt-surface-card rounded-2xl border border-lt-border shadow-sm overflow-hidden">
-        <div className="bg-lt-surface-card border-b border-lt-border border-l-4 border-l-lt-primary px-6 py-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[16px] font-extrabold text-lt-neutral">
-              Naskah Ringkas Kebijakan Agronomi Kabupaten Sumenep
-            </h2>
-            <p className="text-[11.5px] text-lt-neutral-muted">
-              Diperbarui otomatis dari {totalPlots} catatan monitoring 8-in-1 &bull; {generatedAt}
-            </p>
-          </div>
+      <SurfaceCard
+        noPadding
+        accent="primary"
+        title="Naskah Ringkas Kebijakan Agronomi Kabupaten Sumenep"
+        subtitle={`Diperbarui otomatis dari ${totalPlots} catatan monitoring 8-in-1 • ${generatedAt}`}
+        headerRight={
           <span className="px-2.5 py-1 rounded-lg bg-lt-primary-tint text-lt-primary border border-lt-primary-border text-[11px] font-extrabold">
             Siap Tindak Lanjut BPP
           </span>
-        </div>
+        }
+      >
 
         <div className="p-6 space-y-5 text-[13.5px] text-lt-neutral leading-relaxed">
           {(focus === 'semua' || focus === 'pemupukan') && (
@@ -517,23 +511,20 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Fertilizer Subsidy Dispatch Center (Dinas -> Penyuluh Desa) */}
-      <div className="bg-lt-surface-card rounded-2xl border border-lt-border shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-lt-border border-l-4 border-l-lt-secondary bg-lt-surface-card flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[14.5px] font-extrabold text-lt-neutral">
-              Distribusi &amp; Konfirmasi Pupuk Subsidi Desa (Kontak Penyuluh)
-            </h2>
-            <p className="text-[11.5px] text-lt-neutral-muted">
-              Konfirmasi kebutuhan pupuk dengan PPL desa, tetapkan tonase &amp; kirim alokasi ke titik distribusi
-            </p>
-          </div>
+      <SurfaceCard
+        noPadding
+        accent="secondary"
+        title="Distribusi & Konfirmasi Pupuk Subsidi Desa (Kontak Penyuluh)"
+        subtitle="Konfirmasi kebutuhan pupuk dengan PPL desa, tetapkan tonase & kirim alokasi ke titik distribusi"
+        headerRight={
           <span className="px-2.5 py-1 rounded-full bg-lt-secondary-tint text-lt-secondary-dark border border-lt-secondary-border text-[11px] font-extrabold">
             {fertilizerList.length} Pengiriman / Usulan
           </span>
-        </div>
+        }
+      >
 
         <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form onSubmit={handleCreateFertilizerDispatch} className="lg:col-span-4 space-y-3 bg-lt-surface-canvas p-4 rounded-xl border border-lt-border">
@@ -545,7 +536,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
               <select
                 value={newFertVillageId}
                 onChange={(e) => setNewFertVillageId(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-lt-surface-card"
               >
                 <option value={109}>Desa Dungkek (Kec. Dungkek)</option>
                 <option value={101}>Desa Mandala (Kec. Gapura)</option>
@@ -561,7 +552,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
                 value={newFertJenis}
                 onChange={(e) => setNewFertJenis(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-lt-surface-card"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -573,7 +564,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
                   min="0.5"
                   value={newFertTon}
                   onChange={(e) => setNewFertTon(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-white"
+                  className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-lt-surface-card"
                 />
               </div>
               <div>
@@ -582,7 +573,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
                   type="text"
                   value={newFertTitik}
                   onChange={(e) => setNewFertTitik(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-white"
+                  className="w-full px-3 py-2 rounded-lg border border-lt-neutral-border text-[12px] bg-lt-surface-card"
                 />
               </div>
             </div>
@@ -597,12 +588,14 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
 
           <div className="lg:col-span-8 space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
             {fertilizerList.length === 0 ? (
-              <div className="p-6 text-center text-[12.5px] text-lt-neutral-muted border border-dashed rounded-xl">
-                Belum ada usulan atau pengiriman pupuk subsidi.
-              </div>
+              <StatePanel
+                compact
+                variant="empty"
+                title="Belum ada usulan atau pengiriman pupuk subsidi."
+              />
             ) : (
               fertilizerList.map((f) => (
-                <div key={f.id} className="p-3.5 rounded-xl border border-lt-border bg-white flex flex-wrap items-center justify-between gap-3">
+                <div key={f.id} className="p-3.5 rounded-xl border border-lt-border bg-lt-surface-card flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1 flex-1 min-w-[240px]">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-[13px] text-lt-neutral">
@@ -646,23 +639,19 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
             )}
           </div>
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Regional Zoning & Fertilizer Matrix */}
-      <div className="bg-white rounded-2xl border border-lt-border shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-lt-border bg-lt-surface-canvas flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[14px] font-extrabold text-lt-neutral uppercase tracking-wide">
-              Matriks Zonasi Komoditas &amp; Rekomendasi Pupuk Daerah
-            </h2>
-            <p className="text-[12px] text-lt-neutral-muted">
-              Dihitung langsung dari rata-rata parameter N-P-K, pH, dan lengas masing-masing komoditas
-            </p>
-          </div>
+      <SurfaceCard
+        noPadding
+        title="Matriks Zonasi Komoditas & Rekomendasi Pupuk Daerah"
+        subtitle="Dihitung langsung dari rata-rata parameter N-P-K, pH, dan lengas masing-masing komoditas"
+        headerRight={
           <span className="px-2.5 py-1 rounded-lg bg-lt-primary-tint text-lt-primary text-[11px] font-extrabold">
             {zoningMatrix.length} Zona Komoditas
           </span>
-        </div>
+        }
+      >
 
         <div className="overflow-x-auto">
           <table className="w-full text-[12.5px] text-left">
@@ -692,17 +681,15 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Critical Action Plots Strip */}
       {criticalPlots.length > 0 && (
-        <div className="bg-white rounded-2xl border border-lt-error-border shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 bg-lt-error-tint border-b border-lt-error-border flex items-center justify-between">
-            <div className="flex items-center gap-2 text-lt-error font-extrabold text-[13.5px]">
-              <span className="material-symbols-outlined text-[19px]">warning</span>
-              Lahan Titik Kritis Memerlukan Tindak Lanjut Kebijakan ({criticalPlots.length})
-            </div>
-          </div>
+        <SurfaceCard
+          noPadding
+          accent="error"
+          title={`Lahan Titik Kritis Memerlukan Tindak Lanjut Kebijakan (${criticalPlots.length})`}
+        >
           <div className="divide-y divide-lt-error-tint">
             {criticalPlots.map((plot) => (
               <div
@@ -731,7 +718,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
               </div>
             ))}
           </div>
-        </div>
+        </SurfaceCard>
       )}
     </div>
   );

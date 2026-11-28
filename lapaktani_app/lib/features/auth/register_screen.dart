@@ -561,15 +561,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 18),
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 20,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      color: AppColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border),
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 22,
@@ -860,8 +854,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       const Text(
                         'Sudah punya akun?',
@@ -870,7 +867,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           color: AppColors.neutralMuted,
                         ),
                       ),
-                      const SizedBox(width: 6),
                       GestureDetector(
                         onTap: () => Navigator.of(context).pop(),
                         child: const Text(
@@ -906,6 +902,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       label: const Text(
                         'Aktivasi Lapak Penjual Retail (Dengan Alamat Desa)',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,

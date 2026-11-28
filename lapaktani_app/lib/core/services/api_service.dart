@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../features/auth/auth_repository.dart';
 import '../config/app_config.dart';
+import 'user_session.dart';
 
 class ApiService {
   static final ApiService _instance = ApiService._internal();
@@ -95,6 +97,49 @@ class ApiService {
       await prefs.remove(userKey);
       await prefs.remove('user');
     } catch (_) {}
+  }
+
+  /// Sync current user profile, role tier & B2B verification status from GET /auth/me.
+  /// Handles 401 and network errors gracefully without throwing on startup.
+  Future<User?> refreshCurrentUser() async {
+    try {
+      final existingToken = await getToken();
+      if (existingToken == null || existingToken.trim().isEmpty) {
+        return null;
+      }
+
+      final response = await _fetchGet('/auth/me');
+      if (response.statusCode == 401 ||
+          response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          response.body.isEmpty) {
+        return null;
+      }
+
+      final dynamic decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return null;
+      }
+
+      final freshToken = decoded['token']?.toString();
+      if (freshToken != null && freshToken.trim().isNotEmpty) {
+        await saveToken(freshToken.trim());
+      }
+
+      final rawUser = decoded['user'] ?? decoded['data'];
+      if (rawUser is! Map) {
+        return null;
+      }
+
+      final userMap = Map<String, dynamic>.from(rawUser);
+      await saveUser(userMap);
+      final user = User.fromJson(userMap);
+      AuthRepository.setCurrentUser(user);
+      UserSession().setUser(user);
+      return user;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Map<String, String>> _buildHeaders({

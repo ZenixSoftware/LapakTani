@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { type PendingFarmer, resolveImageUrl } from '../services/api';
+import { StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface QueueTableProps {
   farmers: PendingFarmer[];
@@ -70,7 +71,7 @@ export const QueueTable: React.FC<QueueTableProps> = ({
 
   return (
     <div className="xl:col-span-7 space-y-4">
-      <div className="bg-lt-surface-card rounded-2xl p-5 border border-lt-surface-canvas shadow-sm">
+      <SurfaceCard>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <div className="flex items-center gap-2">
@@ -90,7 +91,7 @@ export const QueueTable: React.FC<QueueTableProps> = ({
                 search
               </span>
               <input
-                className="h-8 pl-8 pr-3 text-[12px] rounded-lg bg-lt-surface-canvas border border-lt-border focus:bg-white focus:border-lt-primary focus:ring-1 focus:ring-lt-primary outline-none"
+                className="h-8 pl-8 pr-3 text-[12px] rounded-lg bg-lt-surface-canvas border border-lt-border focus:bg-lt-surface-card focus:border-lt-primary focus:ring-1 focus:ring-lt-primary outline-none"
                 placeholder="Cari nama / NIK..."
                 type="text"
                 value={tableSearch}
@@ -169,22 +170,18 @@ export const QueueTable: React.FC<QueueTableProps> = ({
         {/* Table Content */}
         <div className="overflow-x-auto mt-3">
           {isLoading ? (
-            <div className="py-16 text-center text-lt-neutral-muted space-y-2">
-              <span className="material-symbols-outlined text-3xl animate-spin text-lt-primary-dark">
-                progress_activity
-              </span>
-              <p className="text-[13px] font-semibold">Memuat data antrean dari backend...</p>
-            </div>
+            <StatePanel
+              compact
+              variant="loading"
+              title="Memuat data antrean dari backend..."
+            />
           ) : paginatedList.length === 0 ? (
-            <div className="py-16 text-center text-lt-neutral-muted space-y-2">
-              <span className="material-symbols-outlined text-4xl text-lt-neutral-subtle">
-                inbox
-              </span>
-              <p className="text-[13px] font-bold text-lt-neutral">Tidak ada data permohonan</p>
-              <p className="text-[12px] text-lt-neutral-subtle">
-                Semua permohonan petani pada filter ini telah diproses.
-              </p>
-            </div>
+            <StatePanel
+              compact
+              variant="empty"
+              title="Tidak ada data permohonan"
+              description="Semua permohonan petani pada filter ini telah diproses."
+            />
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
@@ -367,10 +364,10 @@ export const QueueTable: React.FC<QueueTableProps> = ({
             </button>
           </div>
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Quick Guidance Card */}
-      <div className="bg-gradient-to-r from-lt-primary-tint to-lt-secondary-tint border border-lt-primary-tint rounded-2xl p-4 flex items-start gap-3.5">
+      <div className="bg-gradient-to-r from-lt-primary-tint to-lt-secondary-tint border border-lt-primary-border rounded-xl p-4 flex items-start gap-3.5">
         <div className="w-9 h-9 rounded-xl bg-lt-primary-dark text-white flex items-center justify-center flex-shrink-0 shadow-sm">
           <span className="material-symbols-outlined text-[20px]">assignment_turned_in</span>
         </div>

@@ -70,7 +70,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-lt-surface-canvas overflow-hidden">
+      <div className="bg-lt-surface-card rounded-xl shadow-md max-w-md w-full border border-lt-border overflow-hidden">
         {/* Header */}
         <div className="bg-lt-surface-card border-b border-lt-border border-l-4 border-l-lt-primary p-6">
           <div className="flex items-center justify-between">
@@ -150,7 +150,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@lapaktani.id"
-                className="w-full pl-10 pr-3 py-2.5 bg-lt-surface-canvas border border-lt-border rounded-xl text-[13px] text-lt-neutral focus:bg-white focus:border-lt-primary focus:ring-2 focus:ring-lt-primary/20 outline-none transition-all"
+                className="w-full pl-10 pr-3 py-2.5 bg-lt-surface-canvas border border-lt-border rounded-xl text-[13px] text-lt-neutral focus:bg-lt-surface-card focus:border-lt-primary focus:ring-2 focus:ring-lt-primary/20 outline-none transition-all"
               />
             </div>
           </div>
@@ -169,7 +169,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-3 py-2.5 bg-lt-surface-canvas border border-lt-border rounded-xl text-[13px] text-lt-neutral focus:bg-white focus:border-lt-primary focus:ring-2 focus:ring-lt-primary/20 outline-none transition-all"
+                className="w-full pl-10 pr-3 py-2.5 bg-lt-surface-canvas border border-lt-border rounded-xl text-[13px] text-lt-neutral focus:bg-lt-surface-card focus:border-lt-primary focus:ring-2 focus:ring-lt-primary/20 outline-none transition-all"
               />
             </div>
           </div>

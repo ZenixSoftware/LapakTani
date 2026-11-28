@@ -15,6 +15,7 @@ import {
   type SuperAdminOverviewResponse,
   type SuperAdminStoreRecord,
 } from '../services/api';
+import { KpiCard, PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface SuperAdminGovernanceHubProps {
   currentUser: AuthUser | null;
@@ -203,91 +204,88 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="rounded-2xl bg-lt-surface-card border border-lt-border border-l-4 border-l-lt-primary p-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-lt-tertiary-tint text-lt-tertiary-text border border-lt-tertiary-border text-[11px] font-extrabold uppercase tracking-wider mb-2">
-            <span className="material-symbols-outlined text-[15px]">admin_panel_settings</span>
-            <span>6-Role RBAC · Super Admin Governance</span>
-          </div>
-          <h1 className="text-xl lg:text-2xl font-extrabold tracking-tight text-lt-neutral">
-            Pusat Tata Kelola &amp; Audit LapakTani Sumenep
-          </h1>
-          <p className="text-[13px] text-lt-neutral-muted mt-1 max-w-2xl">
-            Provisioning akun resmi Dinas Pertanian &amp; Penyuluh BPP (registrasi publik terkunci),
-            audit toko 2-tier (B2B Offtaker &amp; Retail Auto-KYC), serta pemantauan buku kas Refund Hybrid 2%.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="px-4 py-2.5 rounded-2xl bg-lt-surface-canvas border border-lt-border text-right">
-            <div className="text-[10.5px] uppercase tracking-wider text-lt-neutral-muted font-bold">
-              Kesehatan 9 Modul MVP
+      <PageHeader
+        eyebrow="6-Role RBAC · Super Admin Governance"
+        eyebrowIcon="admin_panel_settings"
+        eyebrowTone="tertiary"
+        title="Pusat Tata Kelola & Audit LapakTani Sumenep"
+        subtitle="Provisioning akun resmi Dinas Pertanian & Penyuluh BPP (registrasi publik terkunci), audit toko 2-tier (B2B Offtaker & Retail Auto-KYC), serta pemantauan buku kas Refund Hybrid 2%."
+        actions={
+          <>
+            <div className="px-4 py-2 rounded-xl bg-lt-surface-canvas border border-lt-border text-right">
+              <div className="text-[10.5px] uppercase tracking-wider text-lt-neutral-muted font-bold">
+                Kesehatan 9 Modul MVP
+              </div>
+              <div className="text-[16px] font-extrabold text-lt-primary">
+                {overview?.mvp_9_health?.compliance_score || '9/9 (100%)'}
+              </div>
             </div>
-            <div className="text-[18px] font-extrabold text-lt-primary">
-              {overview?.mvp_9_health?.compliance_score || '9/9 (100%)'}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadGovernanceData()}
-            disabled={isLoading}
-            className="px-4 py-3 rounded-2xl bg-lt-primary hover:bg-lt-primary-dark text-white font-extrabold text-[12.5px] flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-60"
-          >
-            <span className={`material-symbols-outlined text-[18px] ${isLoading ? 'animate-spin' : ''}`}>
-              refresh
-            </span>
-            <span>Muat Ulang</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => void loadGovernanceData()}
+              disabled={isLoading}
+              className="px-4 py-2.5 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white font-extrabold text-[12.5px] flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-60"
+            >
+              <span className={`material-symbols-outlined text-[18px] ${isLoading ? 'animate-spin' : ''}`}>
+                refresh
+              </span>
+              <span>Muat Ulang</span>
+            </button>
+          </>
+        }
+      />
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-5 border border-lt-border shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-lt-neutral-muted">
-            Total Pengguna 6-Role
-          </div>
-          <div className="text-2xl font-extrabold text-lt-neutral mt-1">{totalUsers} Akun</div>
-          <div className="text-[11.5px] text-lt-neutral-muted mt-1">
-            Operator aktif: <strong className="text-lt-primary">{currentUser?.full_name || 'Super Admin'}</strong>
-          </div>
-        </div>
-        <div className="bg-white rounded-2xl p-5 border border-lt-border shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-lt-neutral-muted">
-            Akun Otoritas Resmi
-          </div>
-          <div className="text-2xl font-extrabold text-lt-primary mt-1">
-            {authorities.filter((a) => a.is_active).length} / {authorities.length} Aktif
-          </div>
-          <div className="text-[11.5px] text-lt-neutral-muted mt-1">
-            Dinas Pertanian &amp; Penyuluh BPP terkunci dari daftar mandiri
-          </div>
-        </div>
-        <div className="bg-white rounded-2xl p-5 border border-lt-border shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-lt-neutral-muted">
-            Toko 2-Tier Terdaftar
-          </div>
-          <div className="text-2xl font-extrabold text-lt-neutral mt-1">{stores.length} Toko</div>
-          <div className="text-[11.5px] text-lt-neutral-muted mt-1">
-            <span className="font-bold text-lt-primary">{b2bCount} B2B Offtaker</span> ·{' '}
-            <span className="font-bold text-lt-tertiary-text">{retailCount} Retail Auto-KYC</span>
-          </div>
-        </div>
-        <div className="bg-white rounded-2xl p-5 border border-lt-border shadow-sm">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-lt-neutral-muted">
-            Pendapatan Fee Refund 2%
-          </div>
-          <div className="text-2xl font-extrabold text-lt-tertiary-text mt-1">
-            {formatRupiah(overview?.fee_ledger_summary?.total_fee_collected ?? ledgerSummary.total_fees)}
-          </div>
-          <div className="text-[11.5px] text-lt-neutral-muted mt-1">
-            Total refund bersih: {formatRupiah(overview?.fee_ledger_summary?.total_refunded_to_users ?? ledgerSummary.total_refunded)}
-          </div>
-        </div>
+        <KpiCard
+          label="Total Pengguna 6-Role"
+          value={`${totalUsers} Akun`}
+          sub={
+            <div className="text-[11.5px] text-lt-neutral-muted">
+              Operator aktif: <strong className="text-lt-primary">{currentUser?.full_name || 'Super Admin'}</strong>
+            </div>
+          }
+        />
+        <KpiCard
+          label="Akun Otoritas Resmi"
+          value={
+            <span className="text-lt-primary">
+              {authorities.filter((a) => a.is_active).length} / {authorities.length} Aktif
+            </span>
+          }
+          sub={
+            <div className="text-[11.5px] text-lt-neutral-muted">
+              Dinas Pertanian &amp; Penyuluh BPP terkunci dari daftar mandiri
+            </div>
+          }
+        />
+        <KpiCard
+          label="Toko 2-Tier Terdaftar"
+          value={`${stores.length} Toko`}
+          sub={
+            <div className="text-[11.5px] text-lt-neutral-muted">
+              <span className="font-bold text-lt-primary">{b2bCount} B2B Offtaker</span> ·{' '}
+              <span className="font-bold text-lt-tertiary-text">{retailCount} Retail Auto-KYC</span>
+            </div>
+          }
+        />
+        <KpiCard
+          label="Pendapatan Fee Refund 2%"
+          value={
+            <span className="text-lt-tertiary-text">
+              {formatRupiah(overview?.fee_ledger_summary?.total_fee_collected ?? ledgerSummary.total_fees)}
+            </span>
+          }
+          sub={
+            <div className="text-[11.5px] text-lt-neutral-muted">
+              Total refund bersih: {formatRupiah(overview?.fee_ledger_summary?.total_refunded_to_users ?? ledgerSummary.total_refunded)}
+            </div>
+          }
+        />
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-lt-border shadow-sm">
+      <div className="flex flex-wrap gap-2 bg-lt-surface-card p-2 rounded-xl border border-lt-border shadow-sm">
         {(
           [
             { id: 'authorities', label: 'Provisioning Dinas & Penyuluh', icon: 'verified_user' },
@@ -320,7 +318,7 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleProvision}
-            className="xl:col-span-5 bg-white rounded-2xl p-6 border border-lt-border shadow-sm space-y-4"
+            className="xl:col-span-5 bg-lt-surface-card rounded-xl p-6 border border-lt-border shadow-sm space-y-4"
           >
             <div>
               <h2 className="text-[16px] font-extrabold text-lt-neutral">
@@ -398,7 +396,7 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
                 <select
                   value={villageId}
                   onChange={(e) => setVillageId(Number(e.target.value))}
-                  className="w-full h-10 px-3 rounded-xl border border-lt-border text-[13px] bg-white focus:border-lt-primary outline-none"
+                  className="w-full h-10 px-3 rounded-xl border border-lt-border text-[13px] bg-lt-surface-card focus:border-lt-primary outline-none"
                 >
                   {villages.length > 0 ? (
                     villages.map((v) => (
@@ -465,13 +463,11 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
             </button>
           </form>
 
-          <div className="xl:col-span-7 bg-white rounded-2xl p-6 border border-lt-border shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[16px] font-extrabold text-lt-neutral">
-                Daftar Akun Dinas &amp; Penyuluh BPP ({authorities.length})
-              </h2>
-            </div>
-
+          <SurfaceCard
+            className="xl:col-span-7"
+            bodyClassName="space-y-4"
+            title={`Daftar Akun Dinas & Penyuluh BPP (${authorities.length})`}
+          >
             <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
               {authorities.map((auth) => (
                 <div
@@ -524,18 +520,20 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
                 </div>
               ))}
               {authorities.length === 0 && !isLoading && (
-                <div className="text-center py-8 text-sm text-lt-neutral-muted">
-                  Belum ada akun otoritas Dinas / Penyuluh terdaftar.
-                </div>
+                <StatePanel
+                  compact
+                  variant="empty"
+                  title="Belum ada akun otoritas Dinas / Penyuluh terdaftar."
+                />
               )}
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       )}
 
       {/* SECTION 2: 2-TIER STORE OVERSIGHT */}
       {section === 'stores' && (
-        <div className="bg-white rounded-2xl p-6 border border-lt-border shadow-sm space-y-4">
+        <div className="bg-lt-surface-card rounded-xl p-6 border border-lt-border shadow-sm space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h2 className="text-[16px] font-extrabold text-lt-neutral">
@@ -658,8 +656,12 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
                 })}
                 {filteredStores.length === 0 && !isLoading && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-lt-neutral-muted">
-                      Tidak ada toko yang cocok dengan filter saat ini.
+                    <td colSpan={5}>
+                      <StatePanel
+                        compact
+                        variant="empty"
+                        title="Tidak ada toko yang cocok dengan filter saat ini."
+                      />
                     </td>
                   </tr>
                 )}
@@ -671,7 +673,7 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
 
       {/* SECTION 3: PLATFORM FEE LEDGER */}
       {section === 'ledger' && (
-        <div className="bg-white rounded-2xl p-6 border border-lt-border shadow-sm space-y-4">
+        <div className="bg-lt-surface-card rounded-xl p-6 border border-lt-border shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-[16px] font-extrabold text-lt-neutral">
@@ -752,8 +754,12 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
                 })}
                 {ledger.length === 0 && !isLoading && (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-lt-neutral-muted">
-                      Belum ada transaksi pembatalan pada Platform Fee Ledger.
+                    <td colSpan={6}>
+                      <StatePanel
+                        compact
+                        variant="empty"
+                        title="Belum ada transaksi pembatalan pada Platform Fee Ledger."
+                      />
                     </td>
                   </tr>
                 )}
@@ -766,7 +772,7 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
       {/* SECTION 4: 6-ROLE DISTRIBUTION & MVP HEALTH */}
       {section === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl p-6 border border-lt-border shadow-sm space-y-3">
+          <div className="bg-lt-surface-card rounded-xl p-6 border border-lt-border shadow-sm space-y-3">
             <h2 className="text-[16px] font-extrabold text-lt-neutral">
               Distribusi Akun Berdasarkan 6-Role RBAC
             </h2>
@@ -793,7 +799,7 @@ export const SuperAdminGovernanceHub: React.FC<SuperAdminGovernanceHubProps> = (
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-lt-border shadow-sm space-y-3">
+          <div className="bg-lt-surface-card rounded-xl p-6 border border-lt-border shadow-sm space-y-3">
             <h2 className="text-[16px] font-extrabold text-lt-neutral">
               Ringkasan 9 Modul Kepatuhan MVP Backend
             </h2>

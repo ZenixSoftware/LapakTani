@@ -17,6 +17,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/user_session.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/lapaktani_ui.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../cart/cart_screen.dart';
@@ -603,17 +604,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Widget _buildWholesaleCatalogTab() {
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.neutral,
-        elevation: 0.5,
-        title: Text(
-          'Bursa Grosir & Partai (B2B)',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+      appBar: LapakTaniAppBar(
+        title: 'Bursa Grosir & Partai (B2B)',
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.shoppingBag, size: 20),
@@ -702,23 +695,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
               )
             else if (_filteredWholesalePools.isEmpty)
-              SliverFillRemaining(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(LucideIcons.packageOpen, size: 48, color: AppColors.neutralSubtle),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Tidak ada bursa partai untuk kategori ini',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.neutralMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+              const SliverFillRemaining(
+                child: LapakTaniEmptyState(
+                  icon: LucideIcons.packageOpen,
+                  title: 'Tidak ada bursa partai',
+                  subtitle: 'Belum ada penawaran partai aktif untuk kategori ini.',
                 ),
               )
             else
@@ -1043,17 +1024,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   Widget _buildGuestProfileScreen() {
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0.5,
-        title: Text(
-          'Akun Pengguna',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.neutral,
-          ),
-        ),
+      appBar: const LapakTaniAppBar(
+        title: 'Akun Pengguna',
+        automaticallyImplyLeading: false,
       ),
       body: Center(
         child: Padding(
@@ -1160,20 +1133,27 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(LucideIcons.user, size: 13, color: AppColors.primary),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Mode Pengunjung',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.neutral,
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.user, size: 13, color: AppColors.primary),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Mode Pengunjung',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.neutral,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       InkWell(
                         onTap: () {
                           Navigator.push(
@@ -1888,7 +1868,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
-                childAspectRatio: 0.60,
+                childAspectRatio: 0.56,
               ),
               itemBuilder: (context, index) {
                 final product =
@@ -1934,14 +1914,19 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Flash Sale',
-                style: GoogleFonts.inter(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.neutral,
+              Expanded(
+                child: Text(
+                  'Flash Sale',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.neutral,
+                  ),
                 ),
               ),
+              const SizedBox(width: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
                 decoration: BoxDecoration(
@@ -2764,65 +2749,74 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(navItems.length, (index) {
-          final item = navItems[index];
-          final isActive = _currentBottomNavIndex == index;
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(navItems.length, (index) {
+              final item = navItems[index];
+              final isActive = _currentBottomNavIndex == index;
 
-          return InkWell(
-            onTap: () {
-              setState(() {
-                _currentBottomNavIndex = index;
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(
-                        (isActive ? item['activeIcon'] : item['icon']) as IconData,
-                        size: 20,
-                        color: isActive
-                            ? AppColors.primary
-                            : AppColors.neutralSubtle,
-                      ),
-                      if (isActive)
-                        Positioned(
-                          top: -1,
-                          right: -3,
-                          child: Container(
-                            width: 5,
-                            height: 5,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
+              return Expanded(
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _currentBottomNavIndex = index;
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(
+                              (isActive ? item['activeIcon'] : item['icon']) as IconData,
+                              size: 20,
+                              color: isActive
+                                  ? AppColors.primary
+                                  : AppColors.neutralSubtle,
                             ),
+                            if (isActive)
+                              Positioned(
+                                top: -1,
+                                right: -3,
+                                child: Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item['label'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.0,
+                            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                            color: isActive
+                                ? AppColors.primary
+                                : AppColors.neutralSubtle,
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    item['label'] as String,
-                    style: GoogleFonts.inter(
-                      fontSize: 10.0,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isActive
-                          ? AppColors.primary
-                          : AppColors.neutralSubtle,
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          );
-        }),
+                ),
+              );
+            }),
+          ),
+        ),
       ),
     );
   }

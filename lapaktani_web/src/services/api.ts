@@ -174,6 +174,35 @@ export const loginPenyuluh = async (
 };
 
 /**
+ * Fetch current authenticated user session from GET /api/auth/me and sync localStorage
+ */
+export const fetchCurrentUser = async (): Promise<{ token: string; user: AuthUser }> => {
+  const response = await authFetch(`${API_BASE_URL}/auth/me`);
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      removeAuthToken();
+      throw new Error('401: Sesi tidak valid atau kedaluwarsa.');
+    }
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Gagal memverifikasi sesi: status ${response.status}`);
+  }
+
+  const result = await response.json();
+  const token: string = result.token || getAuthToken() || '';
+  const user: AuthUser = result.user || result.data;
+
+  if (token) {
+    setAuthToken(token);
+  }
+  if (user) {
+    setStoredUser(user);
+  }
+
+  return { token, user };
+};
+
+/**
  * Fetch pending farmers queue from protected Penyuluh endpoint
  */
 export const fetchPendingFarmers = async (): Promise<PendingFarmer[]> => {
@@ -752,7 +781,7 @@ export const createVillageForumPost = async (payload: {
 };
 
 // ============================================================================
-// 5-Role Web Direct Messaging (Dinas <-> Penyuluh <-> Petani / Admin Toko)
+// 5-Role Web Direct Messaging (Dinas <-> Penyuluh <-> Petani / Penjual)
 // ============================================================================
 
 export interface WebChatParticipant {

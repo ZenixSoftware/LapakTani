@@ -4,6 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:lapaktani_app/core/services/api_service.dart';
 import 'package:lapaktani_app/core/services/user_session.dart';
 import 'package:lapaktani_app/core/theme/app_colors.dart';
+import 'package:lapaktani_app/core/widgets/lapaktani_ui.dart';
 import 'package:lapaktani_app/features/auth/auth_repository.dart';
 import 'package:lapaktani_app/features/chat/screens/chat_list_screen.dart';
 import 'package:lapaktani_app/features/chat/screens/chat_room_screen.dart';
@@ -134,34 +135,40 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Lapor Prediksi Panen ke Poktan',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.neutral,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Lapor Prediksi Panen ke Poktan',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.neutral,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(LucideIcons.x, size: 20),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    icon: const Icon(LucideIcons.x, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
               const SizedBox(height: 6),
               Text(
                 'Laporkan estimasi hasil panen ladang Anda agar Ketua Poktan dapat menyerap kuota untuk kontrak B2B.',
@@ -285,6 +292,8 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),
@@ -339,32 +348,13 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: AppColors.primary,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              farmerName,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            Text(
-              'Petani Anggota • $_poktanName',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
+      appBar: LapakTaniAppBar(
+        title: farmerName,
+        subtitle: 'Petani Anggota • $_poktanName',
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.messageSquare, color: Colors.white),
+            icon: const Icon(LucideIcons.messageSquare, color: AppColors.primary, size: 20),
             tooltip: 'Pesan & DM',
             onPressed: () {
               Navigator.push(
@@ -374,7 +364,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(LucideIcons.bookOpen, color: Colors.white),
+            icon: const Icon(LucideIcons.bookOpen, color: AppColors.primary, size: 20),
             tooltip: 'Panduan Edukasi PPL',
             onPressed: () {
               Navigator.push(
@@ -384,7 +374,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.logout_rounded, color: Colors.white),
+            icon: const Icon(Icons.logout_rounded, color: AppColors.error, size: 21),
             tooltip: 'Keluar',
             onPressed: _handleLogout,
           ),
@@ -412,10 +402,9 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
                     // 3. Konsultasi & Info Penyuluh (Sekunder, Dapat Diciutkan)
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.outline),
-                        boxShadow: AppColors.softShadow,
+                        color: AppColors.surfaceCard,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Theme(
                         data: Theme.of(context).copyWith(
@@ -485,61 +474,38 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
   }
 
   Widget _buildCardLandStatus() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadowFaint,
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryTint,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(LucideIcons.mapPin, size: 18, color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Status Lahan & Prediksi Panen',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.neutral,
-                    ),
-                  ),
-                ],
-              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceCanvas,
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppColors.primaryTint,
+                  borderRadius: BorderRadius.circular(8),
                 ),
+                child: const Icon(LucideIcons.mapPin, size: 18, color: AppColors.primary),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Text(
-                  'Aktif',
+                  'Status Lahan & Prediksi Panen',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.neutral,
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              const LapakTaniStatusPill(
+                label: 'Aktif',
+                backgroundColor: AppColors.primaryTint,
+                textColor: AppColors.primaryDark,
               ),
             ],
           ),
@@ -686,25 +652,27 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
               border: Border.all(color: AppColors.surfaceCanvas),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total Alokasi Kuota Aktif',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.neutralMuted),
-                    ),
-                    Text(
-                      '${_totalAssignedKg.toStringAsFixed(0)} kg',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.neutral,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Total Alokasi Kuota Aktif',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.neutralMuted),
                       ),
-                    ),
-                  ],
+                      Text(
+                        '${_totalAssignedKg.toStringAsFixed(0)} kg',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.neutral,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 OutlinedButton.icon(
                   onPressed: () {
                     Navigator.push(
@@ -1547,17 +1515,20 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(
                 'Kirim Pertanyaan ke Forum Privat Desa',
                 style: GoogleFonts.plusJakartaSans(
@@ -1618,6 +1589,8 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1625,14 +1598,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
   }
 
   Widget _buildCardHarvestBroadcast() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outline),
-        boxShadow: AppColors.softShadow,
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1643,6 +1609,8 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
               Expanded(
                 child: Text(
                   'Siaran Tanam & Estimasi Panen',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
@@ -1650,6 +1618,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: _showHarvestBroadcastModal,
                 style: ElevatedButton.styleFrom(
@@ -1958,37 +1927,34 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
   }
 
   Widget _buildCardPurchaseOffers() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.warningSoft,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
-      ),
+    return LapakTaniCard(
+      backgroundColor: AppColors.tertiaryTint,
+      borderColor: AppColors.tertiaryBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.badgeDollarSign, size: 18, color: AppColors.warning),
+              const Icon(LucideIcons.badgeDollarSign, size: 18, color: AppColors.tertiaryText),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Tawaran Penjual B2B Masuk',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: AppColors.neutral,
                   ),
                 ),
               ),
-              Text(
-                '${_purchaseOffers.length}',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.warning,
-                ),
+              const SizedBox(width: 8),
+              LapakTaniStatusPill(
+                label: '${_purchaseOffers.length}',
+                backgroundColor: AppColors.surfaceCard,
+                textColor: AppColors.tertiaryText,
+                borderColor: AppColors.tertiaryBorder,
               ),
             ],
           ),

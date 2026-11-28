@@ -8,6 +8,7 @@ import {
   isPlotCritical,
   matchesPlotCategory,
 } from '../utils/monitoringHelpers';
+import { PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface SumenepLandMonitoringProps {
   plots: LandPlotRecord[];
@@ -78,10 +79,10 @@ const buildPopupHtml = (plot: LandPlotRecord): string => {
   const status = getPlotFertilityStatus(plot);
   const statusBadge =
     status === 'kritis'
-      ? '<span style="background:#ffe4e6;color:#be123c;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">KRITIS</span>'
+      ? '<span style="background:var(--lt-error-tint);color:var(--lt-error);border:1px solid var(--lt-error-border);padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">KRITIS</span>'
       : status === 'optimal'
-        ? '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">OPTIMAL</span>'
-        : '<span style="background:#fef3c7;color:#b45309;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">SEDANG</span>';
+        ? '<span style="background:var(--lt-primary-tint);color:var(--lt-primary-dark);border:1px solid var(--lt-primary-border);padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">OPTIMAL</span>'
+        : '<span style="background:var(--lt-tertiary-tint);color:var(--lt-tertiary-text);border:1px solid var(--lt-tertiary-border);padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">SEDANG</span>';
 
   const gmapsUrl =
     plot.latitude && plot.longitude
@@ -89,39 +90,39 @@ const buildPopupHtml = (plot: LandPlotRecord): string => {
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Desa ${plot.nama_desa || ''} Sumenep`)}`;
 
   return `
-    <div style="min-width:270px;max-width:310px;font-family:'Plus Jakarta Sans',Inter,sans-serif;background:#fff;">
-      <div style="background:#0D5136;color:#fff;padding:12px 15px;">
+    <div style="min-width:270px;max-width:310px;font-family:'Plus Jakarta Sans',Inter,sans-serif;background:var(--lt-surface-card);">
+      <div style="background:var(--lt-primary-dark);color:var(--lt-surface-card);padding:12px 15px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span style="font-size:10px;text-transform:uppercase;color:#a7f3d0;font-weight:700;letter-spacing:0.06em;">Precision Plot #${plot.id}</span>
+          <span style="font-size:10px;text-transform:uppercase;color:var(--lt-primary-tint);font-weight:700;letter-spacing:0.06em;">Precision Plot #${plot.id}</span>
           ${statusBadge}
         </div>
         <div style="font-size:15px;font-weight:800;margin-top:3px;">Desa ${escapeHtml(plot.nama_desa)}</div>
-        <div style="font-size:11px;color:#d1fae5;">Poktan: ${escapeHtml(plot.kelompok_tani || 'Mandiri')}</div>
+        <div style="font-size:11px;color:var(--lt-primary-tint);">Poktan: ${escapeHtml(plot.kelompok_tani || 'Mandiri')}</div>
       </div>
       <div style="padding:12px 15px;">
-        <table style="width:100%;font-size:11.5px;border-collapse:collapse;color:#131f18;">
-          <tr style="border-bottom:1px solid #f1f5f9;">
-            <td style="padding:4px 0;color:#64748b;">Komoditas / Luas</td>
+        <table style="width:100%;font-size:11.5px;border-collapse:collapse;color:var(--lt-neutral);">
+          <tr style="border-bottom:1px solid var(--lt-border);">
+            <td style="padding:4px 0;color:var(--lt-neutral-muted);">Komoditas / Luas</td>
             <td style="padding:4px 0;text-align:right;font-weight:700;text-transform:capitalize;">${escapeHtml(plot.komoditas)} · ${escapeHtml(plot.luas_lahan)}</td>
           </tr>
-          <tr style="border-bottom:1px solid #f1f5f9;">
-            <td style="padding:4px 0;color:#64748b;">pH / Kelembapan</td>
+          <tr style="border-bottom:1px solid var(--lt-border);">
+            <td style="padding:4px 0;color:var(--lt-neutral-muted);">pH / Kelembapan</td>
             <td style="padding:4px 0;text-align:right;font-weight:700;font-family:monospace;">pH ${escapeHtml(plot.ph)} · ${escapeHtml(plot.moisture)}%</td>
           </tr>
-          <tr style="border-bottom:1px solid #f1f5f9;">
-            <td style="padding:4px 0;color:#64748b;">NPK (mg/kg)</td>
+          <tr style="border-bottom:1px solid var(--lt-border);">
+            <td style="padding:4px 0;color:var(--lt-neutral-muted);">NPK (mg/kg)</td>
             <td style="padding:4px 0;text-align:right;font-weight:700;font-family:monospace;">N:${escapeHtml(plot.nitrogen)} P:${escapeHtml(plot.phosphorus)} K:${escapeHtml(plot.potassium)}</td>
           </tr>
           <tr>
-            <td style="padding:4px 0;color:#64748b;">Irigasi &amp; Pompa</td>
+            <td style="padding:4px 0;color:var(--lt-neutral-muted);">Irigasi &amp; Pompa</td>
             <td style="padding:4px 0;text-align:right;font-weight:700;">Irigasi ${escapeHtml(plot.irigasi)} · Pompa ${escapeHtml(plot.pompa_air)}</td>
           </tr>
         </table>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px;padding-top:10px;border-top:1px solid #e2e8f0;">
-          <button type="button" data-inspect-plot-id="${plot.id}" style="padding:7px 10px;background:#166534;color:#fff;border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px;padding-top:10px;border-top:1px solid var(--lt-border);">
+          <button type="button" data-inspect-plot-id="${plot.id}" style="padding:7px 10px;background:var(--lt-primary);color:var(--lt-surface-card);border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;">
             Inspeksi 8-in-1
           </button>
-          <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="padding:7px 10px;background:#F8FAF9;color:#0D5136;border:1px solid #E2E8F0;border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none;text-align:center;">
+          <a href="${gmapsUrl}" target="_blank" rel="noreferrer" style="padding:7px 10px;background:var(--lt-surface-canvas);color:var(--lt-primary-dark);border:1px solid var(--lt-border);border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none;text-align:center;">
             Google Maps ↗
           </a>
         </div>
@@ -317,41 +318,33 @@ export const SumenepLandMonitoring: React.FC<SumenepLandMonitoringProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Header & Breadcrumb Mirroring SmartAgri "Peta Lahan & Infrastruktur" */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="inline-flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-wider text-lt-primary">
-            <span className="w-2 h-2 rounded-full bg-lt-primary animate-pulse" />
-            Kabupaten Sumenep &bull; Sensor 8-in-1 &amp; Precision Farming
-          </div>
-          <h1 className="text-2xl font-extrabold text-lt-neutral mt-0.5">
-            Peta Lahan &amp; Infrastruktur
-          </h1>
-          <p className="text-[13px] text-lt-neutral-muted">
-            Filter cepat komoditas pertanian, alat pembajak lahan (traktor &amp; sapi), kelompok tani, irigasi, pompa air, listrik, dan titik kritis PPL.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="px-3.5 py-2 rounded-xl bg-white border border-lt-border text-[12.5px] font-extrabold text-lt-neutral shadow-sm font-mono">
-            Total: {filteredPlots.length} Titik
-          </span>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white text-[12.5px] font-bold shadow-sm transition-colors disabled:opacity-50"
-          >
-            <span className={`material-symbols-outlined text-[17px] ${isLoading ? 'animate-spin' : ''}`}>
-              refresh
+      <PageHeader
+        eyebrow="Kabupaten Sumenep • Sensor 8-in-1 & Precision Farming"
+        eyebrowPulse
+        title="Peta Lahan & Infrastruktur"
+        subtitle="Filter cepat komoditas pertanian, alat pembajak lahan (traktor & sapi), kelompok tani, irigasi, pompa air, listrik, dan titik kritis PPL."
+        actions={
+          <>
+            <span className="px-3.5 py-2 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12.5px] font-extrabold text-lt-neutral shadow-sm font-mono">
+              Total: {filteredPlots.length} Titik
             </span>
-            Sinkronkan
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white text-[12.5px] font-bold shadow-sm transition-colors disabled:opacity-50"
+            >
+              <span className={`material-symbols-outlined text-[17px] ${isLoading ? 'animate-spin' : ''}`}>
+                refresh
+              </span>
+              Sinkronkan
+            </button>
+          </>
+        }
+      />
 
       {/* Filter & Map Controls Toolbar */}
-      <div className="bg-white rounded-2xl border border-lt-border p-4 shadow-sm space-y-3.5">
+      <SurfaceCard bodyClassName="p-4 space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <span className="material-symbols-outlined text-lt-neutral-subtle text-[18px] absolute left-3 top-1/2 -translate-y-1/2">
@@ -422,38 +415,36 @@ export const SumenepLandMonitoring: React.FC<SumenepLandMonitoringProps> = ({
             );
           })}
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Clustered Leaflet Map Card */}
-      <div className="bg-white rounded-2xl border border-lt-border p-3 shadow-sm">
+      <SurfaceCard bodyClassName="p-3">
         <div className="relative lapaktani-leaflet-map">
           <div
             ref={mapContainerRef}
             className="w-full h-[520px] lg:h-[600px] rounded-xl border border-lt-border z-10 bg-lt-surface-canvas"
           />
           {filteredPlots.length === 0 && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-              <div className="bg-white/95 backdrop-blur-sm border border-lt-border rounded-2xl px-6 py-4 shadow-lg text-center">
-                <p className="text-[13.5px] font-bold text-lt-neutral">
-                  Tidak ada titik koordinat yang sesuai dengan filter saat ini.
-                </p>
+            <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none px-4">
+              <div className="bg-lt-surface-card/95 backdrop-blur-sm border border-lt-border rounded-xl px-6 py-4 shadow-md">
+                <StatePanel
+                  compact
+                  variant="empty"
+                  icon="location_off"
+                  title="Tidak ada titik koordinat yang sesuai dengan filter saat ini."
+                />
               </div>
             </div>
           )}
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Interactive Plot Directory Strip for Fast Inspection */}
-      <div className="bg-white rounded-2xl border border-lt-border shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-lt-border flex flex-wrap items-center justify-between gap-2 bg-lt-surface-canvas">
-          <div>
-            <h2 className="text-[14px] font-extrabold text-lt-neutral">
-              Direktori Titik Terfilter ({filteredPlots.length})
-            </h2>
-            <p className="text-[11.5px] text-lt-neutral-muted">
-              Klik baris lahan untuk membuka drawer inspektor sensor 8-in-1 &amp; form rekomendasi PPL
-            </p>
-          </div>
+      <SurfaceCard
+        noPadding
+        title={`Direktori Titik Terfilter (${filteredPlots.length})`}
+        subtitle="Klik baris lahan untuk membuka drawer inspektor sensor 8-in-1 & form rekomendasi PPL"
+        headerRight={
           <div className="flex items-center gap-3 text-[11px] font-bold">
             <span className="inline-flex items-center gap-1 text-lt-primary">
               <span className="w-2.5 h-2.5 rounded-full bg-lt-primary" /> Optimal
@@ -465,7 +456,8 @@ export const SumenepLandMonitoring: React.FC<SumenepLandMonitoringProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-lt-error" /> Kritis
             </span>
           </div>
-        </div>
+        }
+      >
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 p-4">
           {filteredPlots.map((plot) => {
@@ -511,7 +503,7 @@ export const SumenepLandMonitoring: React.FC<SumenepLandMonitoringProps> = ({
             );
           })}
         </div>
-      </div>
+      </SurfaceCard>
     </div>
   );
 };

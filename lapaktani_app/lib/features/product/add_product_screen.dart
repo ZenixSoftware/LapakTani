@@ -23,6 +23,7 @@ import 'package:mime/mime.dart';
 import '../../core/config/app_config.dart';
 import '../../core/services/api_service.dart';
 import 'package:lapaktani_app/core/theme/app_colors.dart';
+import 'package:lapaktani_app/core/widgets/lapaktani_ui.dart';
 
 class AddProductScreen extends StatefulWidget {
   const AddProductScreen({super.key});
@@ -425,17 +426,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surfaceCanvas,
-      appBar: AppBar(
-        title: Text(
-          'Tambah Produk Tani',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.neutral,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0.5,
+      appBar: LapakTaniAppBar(
+        title: 'Tambah Produk Tani',
         leading: IconButton(
           icon: const Icon(LucideIcons.arrowLeft, color: AppColors.neutral, size: 22),
           onPressed: () => Navigator.pop(context),
@@ -657,21 +649,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              _buildFieldLabel('Harga Promo Komoditas'),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppColors.errorTint,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  _promoDiscountLabel,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.error,
-                                  ),
-                                ),
+                              Expanded(child: _buildFieldLabel('Harga Promo Komoditas')),
+                              const SizedBox(width: 8),
+                              LapakTaniStatusPill(
+                                label: _promoDiscountLabel,
+                                backgroundColor: AppColors.errorTint,
+                                textColor: AppColors.error,
                               ),
                             ],
                           ),
@@ -1071,20 +1054,15 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ),
       bottomNavigationBar: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: const Border(
+        decoration: const BoxDecoration(
+          color: AppColors.surfaceCard,
+          border: Border(
             top: BorderSide(color: AppColors.border, width: 1),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, -2),
-            ),
-          ],
         ),
-        child: Row(
+        child: SafeArea(
+          top: false,
+          child: Row(
           children: [
             Expanded(
               flex: 1,
@@ -1149,6 +1127,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -1209,62 +1188,45 @@ class _AddProductScreenState extends State<AddProductScreen> {
     String? trailingBadge,
     required Widget child,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.neutral,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.neutral,
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      color: AppColors.neutralMuted,
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        color: AppColors.neutralMuted,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              if (trailingBadge != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceCanvas,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    trailingBadge,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.neutral,
-                    ),
-                  ),
+                  ],
                 ),
+              ),
+              if (trailingBadge != null) ...[
+                const SizedBox(width: 8),
+                LapakTaniStatusPill(
+                  label: trailingBadge,
+                  backgroundColor: AppColors.surfaceCanvas,
+                  textColor: AppColors.neutral,
+                  borderColor: AppColors.border,
+                  fontSize: 10,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12),

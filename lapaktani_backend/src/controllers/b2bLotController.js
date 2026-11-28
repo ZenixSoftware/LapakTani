@@ -482,8 +482,18 @@ const cancelB2BBidWithRefund = async (req, res) => {
       return res.status(409).json({ success: false, message: 'Kontrak lot B2B sudah dibatalkan sebelumnya.' });
     }
 
+    const callerRole = String(req.user?.role || '').toLowerCase();
     const isSeller = String(bid.seller_admin_id) === String(userId);
-    const actor = isSeller && String(cancelled_by).toUpperCase() === 'SELLER' ? 'SELLER' : 'BUYER';
+    const isBidder = String(bid.bidder_user_id) === String(userId);
+    const isSuper = callerRole === 'superadmin' || Number(req.user?.role_id) === 6;
+
+    if (!isSeller && !isBidder && !isSuper) {
+      await connection.rollback();
+      return res.status(403).json({ success: false, message: 'Tidak memiliki akses untuk membatalkan transaksi lot B2B ini.' });
+    }
+
+    const requestedActor = req.body?.cancelled_by ? String(req.body.cancelled_by).toUpperCase() : null;
+    const actor = (requestedActor === 'SELLER' || (!requestedActor && !isBidder)) && (isSeller || isSuper) ? 'SELLER' : 'BUYER';
     const nextStatus = actor === 'SELLER' ? 'CANCELLED_BY_SELLER' : 'CANCELLED_BY_BUYER';
     const refundInfo = calculateHybridRefundFee(bid.total_bid_amount, actor);
 

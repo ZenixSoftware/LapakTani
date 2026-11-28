@@ -262,7 +262,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       ? 'DN'
                       : 'PL'}
               </div>
-              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-lt-primary rounded-full border-2 border-lt-surface-card"></span>
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-lt-primary rounded-full border border-lt-surface-card"></span>
             </div>
             <div className="min-w-0">
               <p className="text-[12.5px] font-bold text-lt-neutral truncate">
