@@ -12,5 +12,10 @@ router.put('/authorities/:id/status', superAdminController.updateAuthorityStatus
 router.get('/stores', superAdminController.getSuperAdminStores);
 router.put('/stores/:id/status', superAdminController.updateSuperAdminStoreStatus);
 router.get('/fee-ledger', superAdminController.getPlatformFeeLedger);
+router.get('/settings', superAdminController.getSystemSettings);
+router.put('/settings', superAdminController.updateSystemSettingsHandler);
+router.post('/settings/discover-models', superAdminController.discoverAiModels);
+router.post('/settings/test-ai', superAdminController.testAiConnection);
+router.get('/server-metrics', superAdminController.getServerMetrics);
 
 module.exports = router;

@@ -15,6 +15,7 @@
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
+const chatRealtimeHub = require('../utils/chatRealtimeHub');
 const redisClient = require('../config/redis');
 const { encryptJsonPayload } = require('../utils/encryption');
 const { notifyTransactionEvent } = require('../utils/notificationService');
@@ -517,31 +518,50 @@ const checkoutOrder = async (req, res) => {
             ? ` • Nota B2B: ${wholesaleAgreementNote}`
             : '';
 
+        const orderMsgId = `msg-${uuidv4().slice(0, 12)}`;
+        const orderMsgBody = `Pesanan Baru #${invoiceNumber} [${tierLabel}] — ${itemsSummary} @ Rp ${Number(appliedUnitPrice || 0).toLocaleString('id-ID')}/kg (Total Rp ${Number(totalAmount).toLocaleString('id-ID')}${discountSaved > 0 ? `, Hemat Rp ${Number(discountSaved).toLocaleString('id-ID')}` : ''})${agreeSnippet}`;
+        const orderMsgMeta = {
+          order_id: orderId,
+          invoice_number: invoiceNumber,
+          items_summary: itemsSummary,
+          order_tier: orderTier,
+          applied_unit_price: appliedUnitPrice,
+          discount_saved: discountSaved,
+          wholesale_agreement_accepted: Boolean(wholesaleAgreementAccepted),
+          wholesale_agreement_note: wholesaleAgreementNote,
+          total_amount: totalAmount,
+          shipping_fee: numericShippingFee,
+          delivery_address: cleanAddress,
+          status: initialOrderStatus,
+          escrow_encrypted_seal: escrowSeal
+        };
+
         await pool.query(
           `INSERT INTO chat_messages (id, conversation_id, sender_id, message_type, body, metadata_json)
            VALUES (?, ?, ?, 'ORDER_CARD', ?, ?)`,
           [
-            `msg-${uuidv4().slice(0, 12)}`,
+            orderMsgId,
             convId,
             userId,
-            `Pesanan Baru #${invoiceNumber} [${tierLabel}] — ${itemsSummary} @ Rp ${Number(appliedUnitPrice || 0).toLocaleString('id-ID')}/kg (Total Rp ${Number(totalAmount).toLocaleString('id-ID')}${discountSaved > 0 ? `, Hemat Rp ${Number(discountSaved).toLocaleString('id-ID')}` : ''})${agreeSnippet}`,
-            JSON.stringify({
-              order_id: orderId,
-              invoice_number: invoiceNumber,
-              items_summary: itemsSummary,
-              order_tier: orderTier,
-              applied_unit_price: appliedUnitPrice,
-              discount_saved: discountSaved,
-              wholesale_agreement_accepted: Boolean(wholesaleAgreementAccepted),
-              wholesale_agreement_note: wholesaleAgreementNote,
-              total_amount: totalAmount,
-              shipping_fee: numericShippingFee,
-              delivery_address: cleanAddress,
-              status: initialOrderStatus,
-              escrow_encrypted_seal: escrowSeal
-            })
+            orderMsgBody,
+            JSON.stringify(orderMsgMeta)
           ]
         );
+        await pool.query('UPDATE chat_conversations SET updated_at = NOW() WHERE id = ?', [convId]);
+
+        try {
+          chatRealtimeHub.emitNewMessage([userId, poktanAdminId], {
+            id: orderMsgId,
+            conversation_id: convId,
+            sender_id: userId,
+            sender_name: req.user?.email || 'Pembeli',
+            sender_role: 'pembeli',
+            message_type: 'ORDER_CARD',
+            body: orderMsgBody,
+            metadata: orderMsgMeta,
+            created_at: new Date().toISOString()
+          });
+        } catch (_) {}
 
         await pool.query(
           `INSERT INTO notifications (id, user_id, title, message, type, reference_id, is_read)

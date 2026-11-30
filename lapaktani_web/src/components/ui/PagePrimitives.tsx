@@ -3,23 +3,23 @@ import React from 'react';
 const TONE_MAP = {
   primary: {
     pill: 'bg-lt-primary-tint text-lt-primary border-lt-primary-border',
-    icon: 'bg-lt-primary-tint text-lt-primary',
+    icon: 'text-lt-neutral-subtle',
   },
   secondary: {
     pill: 'bg-lt-secondary-tint text-lt-secondary-dark border-lt-secondary-border',
-    icon: 'bg-lt-secondary-tint text-lt-secondary-dark',
+    icon: 'text-lt-neutral-subtle',
   },
   tertiary: {
     pill: 'bg-lt-tertiary-tint text-lt-tertiary-text border-lt-tertiary-border',
-    icon: 'bg-lt-tertiary-tint text-lt-tertiary-text',
+    icon: 'text-lt-neutral-subtle',
   },
   error: {
     pill: 'bg-lt-error-tint text-lt-error border-lt-error-border',
-    icon: 'bg-lt-error-tint text-lt-error',
+    icon: 'text-lt-error',
   },
   neutral: {
     pill: 'bg-lt-surface-canvas text-lt-neutral-muted border-lt-border',
-    icon: 'bg-lt-surface-canvas text-lt-neutral',
+    icon: 'text-lt-neutral-subtle',
   },
 } as const;
 
@@ -38,41 +38,28 @@ export interface PageHeaderProps {
 export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   subtitle,
-  eyebrow,
-  eyebrowIcon,
-  eyebrowPulse = false,
-  eyebrowTone = 'primary',
+  eyebrow: _eyebrow,
+  eyebrowIcon: _eyebrowIcon,
+  eyebrowPulse: _eyebrowPulse = false,
+  eyebrowTone: _eyebrowTone = 'primary',
   actions,
   children,
   className = '',
 }) => {
-  const pillCls = TONE_MAP[eyebrowTone].pill;
-
   return (
-    <section
-      className={`rounded-xl bg-lt-surface-card border border-lt-border border-l-4 border-l-lt-primary p-5 lg:p-6 shadow-sm ${className}`}
-    >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5 max-w-2xl">
-          {eyebrow && (
-            <div
-              className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-bold uppercase tracking-wider ${pillCls}`}
-            >
-              {eyebrowPulse && <span className="w-2 h-2 rounded-full bg-current animate-pulse" />}
-              {eyebrowIcon && <span className="material-symbols-outlined text-[15px]">{eyebrowIcon}</span>}
-              <span>{eyebrow}</span>
-            </div>
-          )}
-          <h1 className="text-xl lg:text-2xl font-extrabold tracking-tight text-lt-neutral">
+    <section className={`pb-1 ${className}`}>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1 max-w-2xl">
+          <h1 className="text-xl lg:text-[22px] font-bold tracking-tight text-lt-neutral">
             {title}
           </h1>
           {subtitle && (
             <p className="text-[13px] text-lt-neutral-muted leading-relaxed">{subtitle}</p>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
       </div>
-      {children && <div className="mt-5 pt-5 border-t border-lt-border">{children}</div>}
+      {children && <div className="mt-4 pt-4 border-t border-lt-border">{children}</div>}
     </section>
   );
 };
@@ -102,23 +89,29 @@ export const KpiCard: React.FC<KpiCardProps> = ({
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-lt-neutral-muted">
+        <span className="text-[11.5px] font-semibold text-lt-neutral-muted">
           {label}
         </span>
         {icon && (
-          <span className={`p-2 rounded-lg shrink-0 ${TONE_MAP[tone].icon}`}>
-            <span className="material-symbols-outlined text-[19px]">{icon}</span>
+          <span
+            className={`material-symbols-outlined text-[18px] shrink-0 transition-colors ${
+              tone === 'error'
+                ? 'text-lt-error'
+                : 'text-lt-neutral-subtle group-hover:text-lt-primary'
+            }`}
+          >
+            {icon}
           </span>
         )}
       </div>
-      <div className="mt-2.5 text-2xl lg:text-3xl font-extrabold text-lt-neutral font-mono tracking-tight">
+      <div className="mt-2.5 text-2xl lg:text-[26px] font-bold text-lt-neutral font-mono tracking-tight">
         {value}
       </div>
-      {sub && <div className="mt-2">{sub}</div>}
+      {sub && <div className="mt-2 text-[12px] text-lt-neutral-muted">{sub}</div>}
     </>
   );
 
-  const baseCls = `bg-lt-surface-card border border-lt-border rounded-xl p-5 shadow-sm flex flex-col justify-between ${interactiveCls} ${className}`;
+  const baseCls = `bg-lt-surface-card border border-lt-border rounded-xl p-5 flex flex-col justify-between ${interactiveCls} ${className}`;
 
   if (onClick) {
     return (
@@ -142,13 +135,6 @@ export interface SurfaceCardProps {
   children: React.ReactNode;
 }
 
-const ACCENT_BORDER = {
-  none: '',
-  primary: 'border-l-4 border-l-lt-primary',
-  secondary: 'border-l-4 border-l-lt-secondary',
-  error: 'border-l-4 border-l-lt-error',
-} as const;
-
 export const SurfaceCard: React.FC<SurfaceCardProps> = ({
   title,
   subtitle,
@@ -165,18 +151,18 @@ export const SurfaceCard: React.FC<SurfaceCardProps> = ({
 
   return (
     <div
-      className={`bg-lt-surface-card rounded-xl border ${borderCls} shadow-sm overflow-hidden ${className}`}
+      className={`bg-lt-surface-card rounded-xl border ${borderCls} overflow-hidden ${className}`}
     >
       {hasHeader && (
         <div
-          className={`px-5 py-4 border-b ${borderCls} ${
-            accent === 'error' ? 'bg-lt-error-tint' : 'bg-lt-surface-canvas'
-          } ${ACCENT_BORDER[accent]} flex flex-wrap items-center justify-between gap-2`}
+          className={`px-5 py-4 border-b ${
+            accent === 'error' ? 'border-lt-error-border bg-lt-error-tint' : 'border-lt-border/70 bg-lt-surface-card'
+          } flex flex-wrap items-center justify-between gap-2`}
         >
           <div>
             {title && (
               <h2
-                className={`text-[15px] font-extrabold ${
+                className={`text-[14.5px] font-bold ${
                   accent === 'error' ? 'text-lt-error' : 'text-lt-neutral'
                 }`}
               >

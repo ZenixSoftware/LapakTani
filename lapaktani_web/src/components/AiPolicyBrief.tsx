@@ -300,7 +300,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
             <button
               type="button"
               onClick={handlePrintBrief}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-tertiary hover:bg-lt-tertiary-tint text-lt-neutral border border-lt-tertiary-border text-[12.5px] font-bold shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-surface-card hover:bg-lt-surface-canvas text-lt-neutral border border-lt-border hover:border-lt-primary text-[12.5px] font-semibold transition-colors"
             >
               <span className="material-symbols-outlined text-[17px]">print</span>
               Cetak Policy Brief
@@ -618,7 +618,7 @@ export const AiPolicyBrief: React.FC<AiPolicyBriefProps> = ({
                         type="button"
                         disabled={updatingId === f.id}
                         onClick={() => void handleDispatchFertilizer(f, 'KONFIRMASI_DINAS')}
-                        className="px-3 py-1.5 rounded-lg bg-lt-tertiary hover:bg-lt-tertiary-tint text-lt-neutral border border-lt-tertiary-border text-[11.5px] font-bold transition-colors"
+                        className="px-3 py-1.5 rounded-lg bg-lt-surface-card hover:bg-lt-surface-canvas text-lt-neutral border border-lt-border hover:border-lt-primary text-[11.5px] font-semibold transition-colors"
                       >
                         Konfirmasi PPL
                       </button>

@@ -38,6 +38,34 @@
   }
 }
 
+@keyframes lt-splash-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes lt-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lt-splash-bar {
+  animation: lt-splash-progress 0.85s ease-in-out infinite;
+}
+
+.lt-fade-up {
+  animation: lt-fade-up 0.35s ease-out both;
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;
   height: 5px;

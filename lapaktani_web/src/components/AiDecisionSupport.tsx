@@ -292,7 +292,7 @@ export const AiDecisionSupport: React.FC<AiDecisionSupportProps> = ({
             type="button"
             onClick={handleSynthesize}
             disabled={isSynthesizing}
-            className="w-full py-2.5 px-4 rounded-xl bg-lt-tertiary hover:bg-lt-tertiary-tint text-lt-neutral border border-lt-tertiary-border font-extrabold text-[13px] flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-60"
+            className="w-full py-2.5 px-4 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white font-bold text-[13px] flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
           >
             <span className={`material-symbols-outlined text-[18px] ${isSynthesizing ? 'animate-spin' : ''}`}>
               {isSynthesizing ? 'progress_activity' : 'auto_awesome'}

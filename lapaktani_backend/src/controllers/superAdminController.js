@@ -1,11 +1,27 @@
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
+const redisClient = require('../config/redis');
 const nodeCache = require('../utils/nodeCache');
 const { getCompressionStats } = require('../middlewares/compressionMiddleware');
 const { getRateLimiterStats } = require('../middlewares/rateLimiter');
 const jobQueue = require('../utils/jobQueue');
 const { getNotificationStats } = require('../utils/notificationService');
+const {
+  getAdminSettingsView,
+  updateSystemSettings,
+  getEffectiveGeminiConfig,
+  sanitizeAiModel,
+  validateGeminiApiKeyInput,
+} = require('../utils/systemSettingsService');
+const {
+  validateProvider,
+  validateModelId,
+  validateCustomBaseUrl,
+  discoverProviderModels,
+  testProviderConnection,
+} = require('../utils/aiProviderClient');
+const { collectServerMetrics } = require('../utils/serverMonitorService');
 
 function invalidateQuotaCaches() {
   nodeCache.del('sumenep_villages_quota');
@@ -414,6 +430,170 @@ const getPlatformFeeLedger = async (req, res) => {
   }
 };
 
+/**
+ * GET /api/superadmin/settings
+ * Masked system & AI settings view (never returns raw secret API keys).
+ */
+const getSystemSettings = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const data = await getAdminSettingsView();
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    console.error('[SUPERADMIN] Get settings error:', error.message);
+    return res.status(500).json({ success: false, message: 'Gagal memuat pengaturan sistem.' });
+  }
+};
+
+/**
+ * PUT /api/superadmin/settings
+ * Encrypts sensitive keys with AES-256-CBC and updates feature flags.
+ */
+const updateSystemSettingsHandler = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const actor = req.user?.email || req.user?.id || 'superadmin';
+    const data = await updateSystemSettings(req.body || {}, actor);
+    return res.status(200).json({
+      success: true,
+      message: 'Pengaturan sistem & keamanan AI berhasil diperbarui.',
+      data,
+    });
+  } catch (error) {
+    const status = error.statusCode || 500;
+    if (status >= 500) {
+      console.error('[SUPERADMIN] Update settings error:', error.message);
+    }
+    return res.status(status).json({
+      success: false,
+      message: status < 500 ? error.message : 'Gagal menyimpan pengaturan sistem.',
+    });
+  }
+};
+
+/**
+ * POST /api/superadmin/settings/discover-models
+ * 9router/Hermes-style dynamic model discovery for the pasted or stored provider API key.
+ */
+const discoverAiModels = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const { gemini_api_key, ai_provider, ai_base_url } = req.body || {};
+    const effective = await getEffectiveGeminiConfig();
+    const provider = validateProvider(ai_provider || effective.provider);
+
+    let baseUrl = effective.baseUrl;
+    if (ai_base_url !== undefined) {
+      const urlCheck = validateCustomBaseUrl(ai_base_url);
+      if (!urlCheck.valid) {
+        return res.status(400).json({ success: false, message: urlCheck.error });
+      }
+      baseUrl = urlCheck.value;
+    }
+
+    let keyToUse = effective.apiKey;
+    if (gemini_api_key !== undefined && String(gemini_api_key).trim() !== '') {
+      const check = validateGeminiApiKeyInput(gemini_api_key);
+      if (!check.valid) {
+        return res.status(400).json({ success: false, message: check.error });
+      }
+      keyToUse = check.value;
+    }
+
+    const result = await discoverProviderModels({
+      provider,
+      apiKey: keyToUse,
+      baseUrl,
+    });
+    return res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: `Gagal mendeteksi daftar model AI: ${error.message}`,
+    });
+  }
+};
+
+/**
+ * POST /api/superadmin/settings/test-ai
+ * Tests connectivity against selected provider/model using freshly pasted or stored key.
+ */
+const testAiConnection = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const { gemini_api_key, ai_model, ai_provider, ai_base_url } = req.body || {};
+    const effective = await getEffectiveGeminiConfig();
+    const provider = validateProvider(ai_provider || effective.provider);
+
+    let baseUrl = effective.baseUrl;
+    if (ai_base_url !== undefined) {
+      const urlCheck = validateCustomBaseUrl(ai_base_url);
+      if (!urlCheck.valid) {
+        return res.status(400).json({ success: false, message: urlCheck.error });
+      }
+      baseUrl = urlCheck.value;
+    }
+
+    let model = effective.model;
+    if (ai_model !== undefined && String(ai_model).trim() !== '') {
+      const modelCheck = validateModelId(ai_model);
+      if (!modelCheck.valid) {
+        return res.status(400).json({ success: false, message: modelCheck.error });
+      }
+      model = modelCheck.value;
+    } else {
+      model = sanitizeAiModel(model);
+    }
+
+    let keyToTest = effective.apiKey;
+    if (gemini_api_key !== undefined && String(gemini_api_key).trim() !== '') {
+      const check = validateGeminiApiKeyInput(gemini_api_key);
+      if (!check.valid) {
+        return res.status(400).json({ success: false, message: check.error });
+      }
+      keyToTest = check.value;
+    }
+
+    const result = await testProviderConnection({
+      provider,
+      apiKey: keyToTest,
+      model,
+      baseUrl,
+    });
+    return res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    return res.status(200).json({
+      success: true,
+      data: {
+        connected: false,
+        provider: validateProvider(req.body?.ai_provider),
+        model: sanitizeAiModel(req.body?.ai_model),
+        latency_ms: 0,
+        status_code: 0,
+        message: `Gagal menguji koneksi AI: ${error.message}`,
+      },
+    });
+  }
+};
+
+/**
+ * GET /api/superadmin/server-metrics
+ * Returns live CPU, temperature, RAM, disk, battery, and DB/Redis telemetry for the host machine.
+ */
+const getServerMetrics = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const data = await collectServerMetrics({ pool, redisClient });
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    console.error('[SUPERADMIN] Server metrics error:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal membaca telemetri perangkat keras server.',
+    });
+  }
+};
+
 module.exports = {
   getSuperAdminOverview,
   getSuperAdminAuthorities,
@@ -422,4 +602,9 @@ module.exports = {
   getSuperAdminStores,
   updateSuperAdminStoreStatus,
   getPlatformFeeLedger,
+  getSystemSettings,
+  updateSystemSettingsHandler,
+  discoverAiModels,
+  testAiConnection,
+  getServerMetrics,
 };

@@ -546,7 +546,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 <button
                   type="submit"
                   disabled={busyId === 'propose-fert'}
-                  className="w-full py-2 rounded-xl bg-lt-tertiary hover:bg-lt-tertiary-tint text-lt-neutral border border-lt-tertiary-border text-[12px] font-extrabold transition-colors"
+                  className="w-full py-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white text-[12px] font-bold transition-colors"
                 >
                   Kirim Usulan ke Dinas
                 </button>

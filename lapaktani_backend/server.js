@@ -48,6 +48,7 @@ const {
 const nodeCache = require('./src/utils/nodeCache');
 const jobQueue = require('./src/utils/jobQueue');
 const { verifyEncryptionSelfTest } = require('./src/utils/encryption');
+const { ensureSystemSettingsTable, getPublicSettingsView } = require('./src/utils/systemSettingsService');
 const { UPLOAD_SUBDIRS } = require('./src/middlewares/uploadMiddleware');
 const {
   registerServerLossHandlers,
@@ -88,7 +89,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'x-api-key', 'Accept', 'X-Request-Id', 'X-RateLimit-Test-Limit', 'Accept-Encoding'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'x-api-key', 'Accept', 'X-Request-Id', 'X-RateLimit-Test-Limit', 'Accept-Encoding', 'Cache-Control', 'Last-Event-ID'],
 }));
 // Global Middleware: Request Logger & Performance Monitoring (Berjalan di SEMUA router/routing)
 app.use(requestLogger);
@@ -299,6 +300,18 @@ app.use('/api/dinas', dinasRoutes);
 app.use('/api/store', storeRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.get('/api/regions/sumenep', agroSupplyChainController.getSumenepRegionsAndVillages);
+app.get('/api/system/public-config', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const data = await getPublicSettingsView();
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal memuat konfigurasi publik sistem.',
+    });
+  }
+});
 
 
 app.use((req, res) => {
@@ -355,6 +368,12 @@ const startServer = async () => {
         await runStreamlinedAgroFlowMigration();
       } catch (agroMigErr) {
         console.warn('[MIGRATION] Streamlined agro flow migration notice:', agroMigErr.message);
+      }
+
+      try {
+        await ensureSystemSettingsTable();
+      } catch (settingsMigErr) {
+        console.warn('[MIGRATION] System settings table notice:', settingsMigErr.message);
       }
     } catch (dbErr) {
       console.warn('[MYSQL] Connection warning:', dbErr.message);

@@ -13,12 +13,16 @@ import { AiDecisionSupport } from './components/AiDecisionSupport';
 import { PenyuluhStoreAndForumHub } from './components/PenyuluhStoreAndForumHub';
 import { PlotInspectorModal } from './components/PlotInspectorModal';
 import { WebDirectMessageDrawer } from './components/WebDirectMessageDrawer';
-import { SuperAdminGovernanceHub } from './components/SuperAdminGovernanceHub';
-import { isPlotCritical } from './utils/monitoringHelpers';
+import {
+  SuperAdminGovernanceHub,
+  type SuperAdminSection,
+} from './components/SuperAdminGovernanceHub';
+import { SplashScreen } from './components/SplashScreen';
 import {
   fetchPendingFarmers,
   fetchMonitoringLahan,
   fetchMonitoringSummary,
+  fetchPublicSystemConfig,
   verifyFarmer,
   getAuthToken,
   getStoredUser,
@@ -27,6 +31,7 @@ import {
   type AuthUser,
   type LandPlotRecord,
   type MonitoringSummaryResponse,
+  type PublicSystemConfig,
 } from './services/api';
 
 function isUserDinas(user: AuthUser | null): boolean {
@@ -39,9 +44,19 @@ function isUserSuperAdmin(user: AuthUser | null): boolean {
   return user.role?.toLowerCase() === 'superadmin' || user.role_id === 6;
 }
 
+const SUPERADMIN_TAB_TO_SECTION: Partial<Record<PortalModuleTab, SuperAdminSection>> = {
+  'superadmin-authorities': 'authorities',
+  'superadmin-stores': 'stores',
+  'superadmin-ledger': 'ledger',
+  'superadmin-ai': 'ai',
+  'superadmin-settings': 'settings',
+  'superadmin-server': 'server',
+  'superadmin-overview': 'overview',
+};
+
 export function App() {
   const [activeTab, setActiveTab] = useState<PortalModuleTab>(() =>
-    isUserSuperAdmin(getStoredUser()) ? 'superadmin-governance' : 'dashboard'
+    isUserSuperAdmin(getStoredUser()) ? 'superadmin-authorities' : 'dashboard'
   );
   const [farmers, setFarmers] = useState<PendingFarmer[]>([]);
   const [selectedFarmerId, setSelectedFarmerId] = useState<string>('');
@@ -61,6 +76,28 @@ export function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => getStoredUser());
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(() => !getAuthToken());
   const [isDmDrawerOpen, setIsDmDrawerOpen] = useState<boolean>(false);
+  const [dmUnreadCount, setDmUnreadCount] = useState<number>(0);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [publicConfig, setPublicConfig] = useState<PublicSystemConfig | null>(null);
+  const [noticeDismissed, setNoticeDismissed] = useState<boolean>(false);
+
+  const loadPublicConfig = useCallback(async () => {
+    try {
+      const cfg = await fetchPublicSystemConfig();
+      setPublicConfig(cfg);
+      setNoticeDismissed(false);
+    } catch {
+      // Optional banner & client ID override fall back cleanly
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 750);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const isDinas = isUserDinas(currentUser);
   const isSuperAdmin = isUserSuperAdmin(currentUser);
@@ -68,8 +105,14 @@ export function App() {
   const mobileTabs = useMemo<{ id: PortalModuleTab; label: string }[]>(() => {
     if (isSuperAdmin) {
       return [
-        { id: 'superadmin-governance', label: 'Tata Kelola' },
-        { id: 'dashboard', label: 'GIS' },
+        { id: 'superadmin-authorities', label: 'Otoritas' },
+        { id: 'superadmin-stores', label: 'Toko' },
+        { id: 'superadmin-ledger', label: 'Ledger' },
+        { id: 'superadmin-ai', label: 'AI & Key' },
+        { id: 'superadmin-settings', label: 'Sistem' },
+        { id: 'superadmin-server', label: 'Server' },
+        { id: 'superadmin-overview', label: 'Audit MVP' },
+        { id: 'dashboard', label: 'Lahan' },
         { id: 'peta-lahan', label: 'Peta' },
         { id: 'data-sensor', label: 'Sensor' },
       ];
@@ -111,11 +154,11 @@ export function App() {
         activeTab === 'toko-forum' ||
         activeTab === 'policy-brief'
       ) {
-        setActiveTab('superadmin-governance');
+        setActiveTab('superadmin-authorities');
       }
       return;
     }
-    if (activeTab === 'superadmin-governance') {
+    if (activeTab in SUPERADMIN_TAB_TO_SECTION) {
       setActiveTab('dashboard');
       return;
     }
@@ -188,6 +231,7 @@ export function App() {
   );
 
   useEffect(() => {
+    void loadPublicConfig();
     void loadMonitoringData();
     if (getAuthToken()) {
       void loadData();
@@ -195,14 +239,14 @@ export function App() {
       setIsLoading(false);
       setIsLoginModalOpen(true);
     }
-  }, [loadData, loadMonitoringData]);
+  }, [loadData, loadMonitoringData, loadPublicConfig]);
 
   const handleLoginSuccess = (user: AuthUser) => {
     setCurrentUser(user);
     setIsLoginModalOpen(false);
     const dinasRole = isUserDinas(user);
     const superAdminRole = isUserSuperAdmin(user);
-    setActiveTab(superAdminRole ? 'superadmin-governance' : 'dashboard');
+    setActiveTab(superAdminRole ? 'superadmin-authorities' : 'dashboard');
     showToast(
       `Berhasil masuk sebagai ${
         user.full_name ||
@@ -306,10 +350,10 @@ export function App() {
     );
   }, [plots, searchQuery]);
 
-  const criticalPlotCount = useMemo(() => plots.filter(isPlotCritical).length, [plots]);
-
   return (
     <div className="text-lt-neutral antialiased bg-lt-surface-canvas min-h-screen flex flex-col">
+      <SplashScreen visible={showSplash} />
+
       {/* Toast Notification */}
       {toast && (
         <div
@@ -337,23 +381,54 @@ export function App() {
         currentUser={currentUser}
         onOpenLogin={() => setIsLoginModalOpen(true)}
         onOpenDm={() => setIsDmDrawerOpen(true)}
+        dmUnreadCount={dmUnreadCount}
+        isSidebarOpen={isSidebarOpen}
+        onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
       />
 
       <div className="flex pt-16 min-h-screen">
         {/* LEFT SIDEBAR */}
         <Sidebar
           pendingCount={farmers.length}
-          criticalPlotCount={criticalPlotCount}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           currentUser={currentUser}
           onLogout={handleLogout}
-          onOpenDm={() => setIsDmDrawerOpen(true)}
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
         />
 
         {/* MAIN WORKSPACE */}
-        <main className="flex-1 md:pl-64 lg:pl-72 p-4 lg:p-8 overflow-x-hidden">
+        <main
+          className={`flex-1 transition-all duration-200 ease-out p-5 lg:p-8 overflow-x-hidden ${
+            isSidebarOpen ? 'md:pl-[268px] lg:pl-[284px]' : 'md:pl-5 lg:pl-8'
+          }`}
+        >
           <div className="max-w-[1440px] mx-auto space-y-6">
+            {/* Admin Operational Announcement Banner */}
+            {publicConfig?.portal_announcement_active &&
+              publicConfig.portal_announcement.trim() &&
+              !noticeDismissed && (
+                <div className="px-4 py-2.5 rounded-xl bg-lt-primary-tint border border-lt-primary-border text-lt-neutral text-[12.5px] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="material-symbols-outlined text-[18px] text-lt-primary shrink-0">
+                      campaign
+                    </span>
+                    <span className="font-medium truncate">
+                      {publicConfig.portal_announcement}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNoticeDismissed(true)}
+                    aria-label="Tutup pengumuman"
+                    className="p-1 rounded-lg text-lt-neutral-muted hover:text-lt-neutral shrink-0"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                </div>
+              )}
+
             {/* Compact Mobile View Switcher */}
             <div className="flex md:hidden gap-1.5 overflow-x-auto pb-1">
               {mobileTabs.map((tab) => {
@@ -376,10 +451,12 @@ export function App() {
               })}
             </div>
 
-            {activeTab === 'superadmin-governance' && isSuperAdmin && (
+            {isSuperAdmin && SUPERADMIN_TAB_TO_SECTION[activeTab] && (
               <SuperAdminGovernanceHub
+                section={SUPERADMIN_TAB_TO_SECTION[activeTab]!}
                 currentUser={currentUser}
                 onShowToast={showToast}
+                onSettingsUpdated={() => void loadPublicConfig()}
               />
             )}
 
@@ -484,6 +561,7 @@ export function App() {
         onClose={() => setIsDmDrawerOpen(false)}
         currentUser={currentUser}
         onShowToast={showToast}
+        onUnreadCountChange={setDmUnreadCount}
       />
 
       {/* Web Authentication Modal (Penyuluh BPP / Dinas Pertanian / Super Admin) */}
@@ -491,6 +569,7 @@ export function App() {
         isOpen={isLoginModalOpen}
         onClose={getAuthToken() ? () => setIsLoginModalOpen(false) : undefined}
         onSuccess={handleLoginSuccess}
+        googleClientIdOverride={publicConfig?.google_oauth_client_id}
       />
     </div>
   );

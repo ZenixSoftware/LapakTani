@@ -534,18 +534,6 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(LucideIcons.settings, color: AppColors.neutralMuted, size: 20),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Pengaturan operasional kebun & integrasi kurir aktif.'),
-                  backgroundColor: AppColors.primary,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-          ),
-          IconButton(
             icon: const Icon(Icons.logout_rounded, color: AppColors.error, size: 21),
             tooltip: 'Keluar',
             onPressed: _handleLogout,
@@ -567,13 +555,9 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
               _buildFarmerWalletCard(),
               const SizedBox(height: 14),
               _buildFilterChips(),
-              const SizedBox(height: 14),
-              _buildUrgencyNoticeBanner(),
               const SizedBox(height: 16),
               _buildIncomingOrdersSection(),
-              const SizedBox(height: 16),
-              _buildFieldPickupBanner(),
-              const SizedBox(height: 30),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -586,14 +570,8 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadowFaint,
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -1357,46 +1335,6 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
     );
   }
 
-  Widget _buildUrgencyNoticeBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.tertiaryTint,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.tertiaryBorder),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(LucideIcons.alarmClock, size: 20, color: AppColors.tertiaryText),
-          const SizedBox(width: 10),
-          Expanded(
-            child: RichText(
-              text: TextSpan(
-                text: 'Batas Petik & Serah Kurir: 10.00 WIB ',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.tertiaryText,
-                ),
-                children: [
-                  TextSpan(
-                    text: 'untuk menjaga garansi kesegaran daun dan buah di konsumen.',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.tertiaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildIncomingOrdersSection() {
     final orders = _farmerOrders.isNotEmpty ? _farmerOrders : _orderService.ordersNotifier.value;
     List<OrderModel> filtered;
@@ -1840,53 +1778,6 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFieldPickupBanner() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.primaryTint,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primaryTint),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: AppColors.primaryTint,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(LucideIcons.truck, size: 18, color: AppColors.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Kurir Ambil Langsung di Ladang',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDark,
-                  ),
-                ),
-                Text(
-                  'Siapkan panen dengan insulated cool box sebelum jam penjemputan.',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),

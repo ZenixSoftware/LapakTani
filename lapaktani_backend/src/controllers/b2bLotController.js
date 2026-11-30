@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
+const chatRealtimeHub = require('../utils/chatRealtimeHub');
 const redisClient = require('../config/redis');
 const { notifyTransactionEvent } = require('../utils/notificationService');
 const { calculateHybridRefundFee, recordPlatformFeeLedger } = require('../utils/refundHelper');
@@ -299,25 +300,42 @@ const placeB2BLotBid = async (req, res) => {
           [convId, bidderId, convId, sellerId]
         );
       }
+      const b2bMsgId = `msg-${uuidv4().slice(0, 12)}`;
+      const b2bMsgBody = `Bid B2B [${bidderType}] ${product.title} (${qty} kg @ Rp ${unitBidPrice.toLocaleString('id-ID')}/kg = Rp ${totalBidAmount.toLocaleString('id-ID')}) — Metode: ${method}`;
+      const b2bMsgMeta = {
+        bid_id: bidId,
+        product_id: product.id,
+        bidder_type: bidderType,
+        qty_kg: qty,
+        total_bid_amount: totalBidAmount,
+        fulfillment_method: method,
+        status: initialStatus,
+      };
       await pool.query(
         `INSERT INTO chat_messages (id, conversation_id, sender_id, message_type, body, metadata_json)
          VALUES (?, ?, ?, 'ORDER_CARD', ?, ?)`,
         [
-          `msg-${uuidv4().slice(0, 12)}`,
+          b2bMsgId,
           convId,
           bidderId,
-          `Bid B2B [${bidderType}] ${product.title} (${qty} kg @ Rp ${unitBidPrice.toLocaleString('id-ID')}/kg = Rp ${totalBidAmount.toLocaleString('id-ID')}) — Metode: ${method}`,
-          JSON.stringify({
-            bid_id: bidId,
-            product_id: product.id,
-            bidder_type: bidderType,
-            qty_kg: qty,
-            total_bid_amount: totalBidAmount,
-            fulfillment_method: method,
-            status: initialStatus,
-          }),
+          b2bMsgBody,
+          JSON.stringify(b2bMsgMeta),
         ]
       );
+      await pool.query('UPDATE chat_conversations SET updated_at = NOW() WHERE id = ?', [convId]);
+      try {
+        chatRealtimeHub.emitNewMessage([bidderId, sellerId], {
+          id: b2bMsgId,
+          conversation_id: convId,
+          sender_id: bidderId,
+          sender_name: req.user?.email || 'Mitra B2B',
+          sender_role: 'pembeli',
+          message_type: 'ORDER_CARD',
+          body: b2bMsgBody,
+          metadata: b2bMsgMeta,
+          created_at: new Date().toISOString(),
+        });
+      } catch (_) {}
     } catch (_) {}
 
     notifyTransactionEvent({

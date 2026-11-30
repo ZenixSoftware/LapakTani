@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
 const redisClient = require('../config/redis');
 const { signUserToken, ROLE_ID_MAP } = require('../middlewares/authMiddleware');
+const { getEffectiveGoogleClientId, getFeatureFlags } = require('../utils/systemSettingsService');
 require('dotenv').config({ quiet: true });
 
 const register = async (req, res) => {
@@ -22,6 +23,15 @@ const register = async (req, res) => {
         success: false,
         code: 'AUTHORITY_REGISTRATION_LOCKED',
         message: 'Pendaftaran mandiri untuk peran Dinas, Penyuluh, dan Super Admin ditutup. Akun otoritas hanya dapat diterbitkan oleh Super Admin Sistem.'
+      });
+    }
+
+    const flags = await getFeatureFlags();
+    if (!flags.publicRegistrationEnabled) {
+      return res.status(403).json({
+        success: false,
+        code: 'REGISTRATION_PAUSED',
+        message: 'Pendaftaran akun publik sedang dinonaktifkan sementara oleh Super Admin.'
       });
     }
 
@@ -47,6 +57,7 @@ const register = async (req, res) => {
     const assignedRole = roleId === 1 ? 'petani' : (roleId === 3 ? 'admin' : 'pembeli');
     const adminTier = roleId === 3 ? 'RETAIL_MERCHANT' : null;
     const isB2bVerified = false;
+    const autoApproveRetail = roleId === 3 && flags.retailAutoApproveEnabled;
     const userName = full_name ? full_name.trim() : email.split('@')[0];
 
     const connection = await pool.getConnection();
@@ -55,7 +66,7 @@ const register = async (req, res) => {
 
       await connection.query(
         `INSERT INTO users (id, email, password_hash, role_id, full_name, role, admin_tier, is_b2b_verified${roleId === 3 ? ', is_verified' : ''})
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0${roleId === 3 ? ', 1' : ''})`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0${roleId === 3 ? `, ${autoApproveRetail ? 1 : 0}` : ''})`,
         [userId, email.trim().toLowerCase(), passwordHash, roleId, userName, assignedRole, adminTier]
       );
 
@@ -76,8 +87,16 @@ const register = async (req, res) => {
         await connection.query(
           `INSERT INTO store_applications
            (id, user_id, nama_toko, alamat_lengkap, status, admin_tier, auto_kyc_passed, b2b_status, is_b2b_verified, is_store_open)
-           VALUES (?, ?, ?, ?, 'APPROVED', 'RETAIL_MERCHANT', 1, 'NONE', 0, 1)`,
-          [storeId, userId, resolvedStoreName, resolvedAddress]
+           VALUES (?, ?, ?, ?, ?, 'RETAIL_MERCHANT', ?, 'NONE', 0, ?)`,
+          [
+            storeId,
+            userId,
+            resolvedStoreName,
+            resolvedAddress,
+            autoApproveRetail ? 'APPROVED' : 'PENDING_PPL',
+            autoApproveRetail ? 1 : 0,
+            autoApproveRetail ? 1 : 0
+          ]
         );
       }
 
@@ -102,7 +121,9 @@ const register = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: roleId === 3
-        ? 'Registrasi berhasil! Akun Penjual Retail Anda langsung aktif.'
+        ? (autoApproveRetail
+          ? 'Registrasi berhasil! Akun Penjual Retail Anda langsung aktif.'
+          : 'Registrasi penjual diterima dan menunggu verifikasi Penyuluh BPP.')
         : 'Registrasi berhasil.',
       token,
       user: {
@@ -113,7 +134,7 @@ const register = async (req, res) => {
         role: assignedRole,
         admin_tier: adminTier,
         is_b2b_verified: isB2bVerified,
-        is_verified: roleId === 3
+        is_verified: autoApproveRetail
       }
     });
   } catch (error) {
@@ -192,75 +213,199 @@ const login = async (req, res) => {
       });
     }
 
-    const userRole = resolveCanonicalRole(user);
-
-    let adminTier = user.admin_tier || null;
-    if (userRole === 'admin' && !adminTier) {
-      try {
-        const [storeRows] = await pool.query(
-          'SELECT admin_tier FROM store_applications WHERE user_id = ? LIMIT 1',
-          [user.id]
-        );
-        adminTier = storeRows[0]?.admin_tier || 'B2B_OFFTAKER';
-      } catch (_) {
-        adminTier = 'B2B_OFFTAKER';
-      }
-    }
-
-    let isChairman = userRole === 'admin' || Number(user.role_id) === 3;
-    if (!isChairman && Number(user.role_id) === 1) {
-      const [chairmanRows] = await pool.query(
-        'SELECT 1 FROM farmer_groups WHERE chairman_user_id = ? LIMIT 1',
-        [user.id]
-      );
-      isChairman = chairmanRows.length > 0;
-    }
-
-    const isB2bVerified = Boolean(user.is_b2b_verified) || (userRole === 'admin' && adminTier === 'B2B_OFFTAKER');
-    const token = signUserToken({
-      id: user.id,
-      email: user.email,
-      role_id: user.role_id,
-      role: userRole,
-      admin_tier: adminTier,
-      is_b2b_verified: isB2bVerified,
-      is_chairman: isChairman
-    });
-
-    await redisClient.setCache(
-      `session_state:${user.id}`,
-      {
-        userId: user.id,
-        role: userRole,
-        role_id: user.role_id,
-        admin_tier: adminTier,
-        is_chairman: isChairman,
-        lastLoginAt: new Date().toISOString()
-      },
-      86400
-    ).catch(() => {});
+    const sessionPayload = await buildAuthSession(user);
 
     return res.status(200).json({
       success: true,
       message: 'Login berhasil.',
-      token,
-      user: {
-        id: user.id,
-        full_name: user.full_name,
-        email: user.email,
-        role_id: user.role_id,
-        role: userRole,
-        admin_tier: adminTier,
-        is_b2b_verified: isB2bVerified,
-        is_chairman: isChairman,
-        is_verified: Boolean(user.is_verified)
-      }
+      ...sessionPayload
     });
   } catch (error) {
     console.error('[AUTH] Error during login:', error.message);
     return res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan server saat login.'
+    });
+  }
+};
+
+async function buildAuthSession(user, extraUserFields = {}) {
+  const userRole = resolveCanonicalRole(user);
+
+  let adminTier = user.admin_tier || null;
+  if (userRole === 'admin' && !adminTier) {
+    try {
+      const [storeRows] = await pool.query(
+        'SELECT admin_tier FROM store_applications WHERE user_id = ? LIMIT 1',
+        [user.id]
+      );
+      adminTier = storeRows[0]?.admin_tier || 'B2B_OFFTAKER';
+    } catch (_) {
+      adminTier = 'B2B_OFFTAKER';
+    }
+  }
+
+  let isChairman = userRole === 'admin' || Number(user.role_id) === 3;
+  if (!isChairman && Number(user.role_id) === 1) {
+    const [chairmanRows] = await pool.query(
+      'SELECT 1 FROM farmer_groups WHERE chairman_user_id = ? LIMIT 1',
+      [user.id]
+    );
+    isChairman = chairmanRows.length > 0;
+  }
+
+  const isB2bVerified = Boolean(user.is_b2b_verified) || (userRole === 'admin' && adminTier === 'B2B_OFFTAKER');
+  const token = signUserToken({
+    id: user.id,
+    email: user.email,
+    role_id: user.role_id,
+    role: userRole,
+    admin_tier: adminTier,
+    is_b2b_verified: isB2bVerified,
+    is_chairman: isChairman
+  });
+
+  await redisClient.setCache(
+    `session_state:${user.id}`,
+    {
+      userId: user.id,
+      role: userRole,
+      role_id: user.role_id,
+      admin_tier: adminTier,
+      is_chairman: isChairman,
+      lastLoginAt: new Date().toISOString()
+    },
+    86400
+  ).catch(() => {});
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      full_name: user.full_name,
+      email: user.email,
+      role_id: user.role_id,
+      role: userRole,
+      admin_tier: adminTier,
+      is_b2b_verified: isB2bVerified,
+      is_chairman: isChairman,
+      is_verified: Boolean(user.is_verified),
+      ...extraUserFields
+    }
+  };
+}
+
+function validateGoogleTokenClaims(info, expectedClientId) {
+  if (!info || typeof info !== 'object') {
+    throw new Error('Payload token Google tidak valid.');
+  }
+
+  const email = String(info.email || '').trim().toLowerCase();
+  const isVerified = info.email_verified === true || info.email_verified === 'true';
+  if (!email || !isVerified) {
+    throw new Error('Email akun Google belum terverifikasi.');
+  }
+
+  const issuer = String(info.iss || '').trim();
+  if (issuer !== 'https://accounts.google.com' && issuer !== 'accounts.google.com') {
+    throw new Error('Penerbit token Google tidak valid.');
+  }
+
+  if (expectedClientId && String(info.aud || '').trim() !== expectedClientId) {
+    throw new Error('Google Client ID tidak cocok dengan konfigurasi server.');
+  }
+
+  const expSeconds = Number(info.exp || 0);
+  if (!Number.isFinite(expSeconds) || expSeconds * 1000 <= Date.now()) {
+    throw new Error('Token login Google telah kedaluwarsa.');
+  }
+
+  return {
+    email,
+    full_name: String(info.name || email.split('@')[0]).trim(),
+    picture: info.picture ? String(info.picture) : null,
+    sub: String(info.sub || '')
+  };
+}
+
+async function verifyGoogleIdToken(idToken, expectedClientId) {
+  const res = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+    { signal: AbortSignal.timeout(8000) }
+  );
+  if (!res.ok) {
+    throw new Error('Token ID Google tidak sah atau ditolak oleh Google.');
+  }
+  const info = await res.json();
+  return validateGoogleTokenClaims(info, expectedClientId);
+}
+
+const googleLogin = async (req, res) => {
+  try {
+    const expectedClientId = await getEffectiveGoogleClientId();
+    if (!expectedClientId) {
+      return res.status(503).json({
+        success: false,
+        code: 'GOOGLE_OAUTH_NOT_CONFIGURED',
+        message: 'Login Google belum dikonfigurasi di server (isi Google OAuth Client ID di Pengaturan Super Admin atau .env).'
+      });
+    }
+
+    const { id_token } = req.body || {};
+    if (!id_token || !String(id_token).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Token kredensial Google wajib disertakan.'
+      });
+    }
+
+    let googleProfile;
+    try {
+      googleProfile = await verifyGoogleIdToken(String(id_token).trim(), expectedClientId);
+    } catch (verifyErr) {
+      return res.status(401).json({
+        success: false,
+        message: verifyErr.message || 'Verifikasi akun Google gagal.'
+      });
+    }
+
+    const [users] = await pool.query(
+      'SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1',
+      [googleProfile.email]
+    );
+
+    if (users.length === 0) {
+      return res.status(403).json({
+        success: false,
+        code: 'GOOGLE_ACCOUNT_NOT_PROVISIONED',
+        message: 'Akun Gmail ini belum terdaftar di Portal Web LapakTani. Hubungi Super Admin untuk mendaftarkan email Gmail Anda.'
+      });
+    }
+
+    const user = users[0];
+    if (user.is_active === 0 || user.is_active === false) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DEACTIVATED',
+        message: 'Akun Anda sedang dinonaktifkan oleh Super Admin Sistem.'
+      });
+    }
+
+    const sessionPayload = await buildAuthSession(user, {
+      picture: googleProfile.picture || null
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Login Google berhasil.',
+      auth_provider: 'google',
+      ...sessionPayload
+    });
+  } catch (error) {
+    console.error('[AUTH] Error during Google login:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan server saat login Google.'
     });
   }
 };
@@ -363,5 +508,7 @@ const getMe = async (req, res) => {
 module.exports = {
   register,
   login,
-  getMe
+  googleLogin,
+  getMe,
+  validateGoogleTokenClaims
 };

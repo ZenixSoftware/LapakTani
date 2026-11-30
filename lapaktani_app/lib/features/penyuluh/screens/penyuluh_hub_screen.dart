@@ -16,7 +16,6 @@ import 'package:lapaktani_app/features/community/screens/create_education_post_s
 import 'package:lapaktani_app/features/community/screens/education_feed_screen.dart';
 import 'package:lapaktani_app/features/community/screens/pest_alert_detail_screen.dart';
 import 'package:lapaktani_app/features/community/services/pest_alert_service.dart';
-import 'package:lapaktani_app/features/community/widgets/penyuluh_official_badge.dart';
 import 'package:lapaktani_app/features/penyuluh/screens/ppl_soil_checkup_screen.dart';
 
 class PenyuluhHubScreen extends StatefulWidget {
@@ -230,7 +229,7 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
       backgroundColor: AppColors.surfaceCanvas,
       appBar: LapakTaniAppBar(
         title: penyuluhName,
-        subtitle: 'Penyuluh Pertanian Lapangan (PPL) BPP Sumenep',
+        subtitle: 'Penyuluh BPP Sumenep',
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
@@ -263,10 +262,6 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // CARD 1: Profil PPL & Official Verification Badge (US-18)
-                    _buildPplOfficialCard(),
-                    const SizedBox(height: 16),
-
                     // PORTAL WEB GIS: Eksklusif di Browser (ppl-lapaktani.velosixraptor.my.id)
                     _buildWebGisPortalCard(),
                     const SizedBox(height: 12),
@@ -309,201 +304,54 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
     );
   }
 
-  Widget _buildPplOfficialCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outline),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.infoSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  LucideIcons.shieldCheck,
-                  color: AppColors.info,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const PenyuluhOfficialBadge(),
-                    const SizedBox(height: 4),
-                    Text(
-                      'NIP: 19820315 200801 1 003 • BPP Lembang',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: AppColors.divider),
-          const SizedBox(height: 10),
-          Text(
-            'Sebagai PPL resmi berlisensi dinas pertanian, panduan budidaya yang Anda publikasikan otomatis membawa lencana terverifikasi untuk menjamin akurasi teknis bagi petani.',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11.5,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildWebGisPortalCard() {
     const portalUrl = 'https://ppl-lapaktani.velosixraptor.my.id';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.surfaceSoftBorder),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return LapakTaniCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  LucideIcons.globe,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Peta GIS & AI RAG Eksklusif di Web',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const LapakTaniStatusPill(
-                          label: 'WEB ONLY',
-                          backgroundColor: AppColors.tertiaryTint,
-                          textColor: AppColors.tertiaryText,
-                          borderColor: AppColors.tertiaryBorder,
-                          fontSize: 9.5,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Analisis spasial GIS, AI Decision Support (RAG) & eskalasi Dinas Pertanian Kab. Sumenep tersedia di Portal Web PPL.',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.surfaceSoftBorder),
-            ),
-            child: Row(
+          const Icon(LucideIcons.globe, size: 18, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(LucideIcons.link2, size: 15, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    portalUrl,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDark,
-                    ),
+                Text(
+                  'Portal Web GIS & AI',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.neutral,
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(const ClipboardData(text: portalUrl));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Tautan Portal Web GIS berhasil disalin.'),
-                        backgroundColor: AppColors.primary,
-                      ),
-                    );
-                  },
-                  icon: const Icon(LucideIcons.copy, size: 14),
-                  label: Text(
-                    'Salin URL',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
+                Text(
+                  'ppl-lapaktani.velosixraptor.my.id',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppColors.neutralMuted,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _openDirectChat(
-                targetRole: 'dinas',
-                title: 'Koordinasi Dinas Pertanian Sumenep',
-              ),
-              icon: const Icon(LucideIcons.messageSquare, size: 15),
-              label: Text(
-                'DM Langsung ke Dinas Pertanian',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(const ClipboardData(text: portalUrl));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Tautan Portal Web disalin.'),
+                  backgroundColor: AppColors.primary,
                 ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryDark,
-                side: const BorderSide(color: AppColors.surfaceSoftBorder),
-                backgroundColor: Colors.white,
+              );
+            },
+            child: Text(
+              'Salin',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
               ),
             ),
           ),

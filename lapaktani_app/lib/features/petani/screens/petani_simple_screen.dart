@@ -350,7 +350,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
       backgroundColor: AppColors.surfaceCanvas,
       appBar: LapakTaniAppBar(
         title: farmerName,
-        subtitle: 'Petani Anggota • $_poktanName',
+        subtitle: _poktanName,
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
@@ -435,7 +435,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
                             ),
                           ),
                           title: Text(
-                            'Konsultasi & Info Penyuluh',
+                            'Info & Konsultasi',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
@@ -443,7 +443,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
                             ),
                           ),
                           subtitle: Text(
-                            'Arahan PPL, info pupuk desa, status lahan & lapor hama',
+                            'Arahan penyuluh, pupuk desa & hama',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11.5,
                               color: AppColors.textMuted,
@@ -1608,7 +1608,7 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Siaran Tanam & Estimasi Panen',
+                  'Siaran Panen',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
@@ -1636,15 +1636,6 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Keanggotaan Resmi: Maks. 1 Poktan ($_poktanName) • Bebas Jual ke Banyak Toko Mitra.',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primaryDark,
-            ),
           ),
           if (_harvestReports.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -1928,43 +1919,42 @@ class _PetaniSimpleScreenState extends State<PetaniSimpleScreen> {
 
   Widget _buildCardPurchaseOffers() {
     return LapakTaniCard(
-      backgroundColor: AppColors.tertiaryTint,
-      borderColor: AppColors.tertiaryBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.badgeDollarSign, size: 18, color: AppColors.tertiaryText),
+              const Icon(LucideIcons.badgeDollarSign, size: 18, color: AppColors.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Tawaran Penjual B2B Masuk',
+                  'Tawaran Pembelian B2B',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.neutral,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              LapakTaniStatusPill(
-                label: '${_purchaseOffers.length}',
-                backgroundColor: AppColors.surfaceCard,
-                textColor: AppColors.tertiaryText,
-                borderColor: AppColors.tertiaryBorder,
-              ),
+              if (_purchaseOffers.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                LapakTaniStatusPill(
+                  label: '${_purchaseOffers.length}',
+                  backgroundColor: AppColors.primaryTint,
+                  textColor: AppColors.primaryDark,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 8),
           if (_purchaseOffers.isEmpty)
             Text(
-              'Belum ada tawaran pembelian masuk dari Penjual B2B sekitar.',
+              'Belum ada tawaran pembelian masuk.',
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 11.5,
-                color: AppColors.textSecondary,
+                fontSize: 12,
+                color: AppColors.neutralMuted,
               ),
             )
           else
