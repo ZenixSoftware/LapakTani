@@ -1,4 +1,8 @@
 const pool = require('../config/db');
+const { parsePrivateUrl, legacyPathToPrivateUrl } = require('../utils/privateFiles');
+
+// avatar_url holds the farmer's selfie-with-KTP; never expose private identity photos as a public avatar.
+const publicAvatarOrNull = (url) => (!url || parsePrivateUrl(url) || legacyPathToPrivateUrl(url) ? null : url);
 const { v4: uuidv4 } = require('uuid');
 
 /**
@@ -36,7 +40,7 @@ const formatArticleRow = (row) => {
     author_id: row.author_id,
     author_name: row.author_name || 'Penyuluh Pertanian',
     author_role: row.role_id === 2 ? 'Penyuluh Pertanian Lapangan' : (row.role_name || 'Petani Ahli'),
-    author_avatar: row.avatar_url || null,
+    author_avatar: publicAvatarOrNull(row.avatar_url),
     bpp_office: row.bpp_unit || (isOfficial ? 'BPP Lembang' : null),
     is_official_penyuluh: isOfficial,
     nip: row.nip || null,

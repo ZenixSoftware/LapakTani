@@ -24,6 +24,9 @@ const petaniRoutes = require('./src/routes/petani');
 const dinasRoutes = require('./src/routes/dinas');
 const storeRoutes = require('./src/routes/store');
 const superadminRoutes = require('./src/routes/superadmin');
+const fileRoutes = require('./src/routes/files');
+const runPiiProtectionMigration = require('./src/config/migrate_pii_protection');
+const { BLOCKED_PUBLIC_UPLOAD_PREFIXES, PRIVATE_ROUTE_PREFIX } = require('./src/utils/privateFiles');
 const {
   optionalVerifyToken,
   signUserToken,
@@ -112,6 +115,27 @@ app.use(requestLogger);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(compressionMiddleware());
+// Identity documents (KTP / store SK / KYC) are never served statically — even legacy files
+// still sitting under public/uploads. They are only reachable via the authenticated proxy.
+app.use('/uploads', (req, res, next) => {
+  let reqPath;
+  try {
+    reqPath = decodeURIComponent(String(req.path || ''));
+  } catch (_) {
+    return res.status(400).json({ success: false, message: 'Path berkas tidak valid.' });
+  }
+  reqPath = reqPath.replace(/\\/g, '/').replace(/\/{2,}/g, '/').toLowerCase();
+  const blocked = BLOCKED_PUBLIC_UPLOAD_PREFIXES.some(
+    (prefix) => reqPath === prefix || reqPath.startsWith(`${prefix}/`)
+  );
+  if (blocked) {
+    return res.status(401).json({
+      success: false,
+      message: `Dokumen identitas bersifat privat. Akses melalui ${PRIVATE_ROUTE_PREFIX}/:kategori/:berkas dengan token login.`,
+    });
+  }
+  return next();
+});
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
 // Strict global X-API-Key gateway: runs before root & all /api/* routes (only /uploads & Midtrans webhooks exempted)
@@ -298,6 +322,7 @@ app.use('/api/profiles', profileRoutes);
 app.use('/api/penyuluh', penyuluhRoutes);
 app.use('/api/master', masterRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/files', fileRoutes);
 app.use('/api/education', educationRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRateLimiter, orderRoutes);
@@ -391,6 +416,13 @@ const startServer = async () => {
         await reencryptLegacySecrets();
       } catch (settingsMigErr) {
         console.warn('[MIGRATION] System settings table notice:', settingsMigErr.message);
+      }
+
+      // Must run after the seed migrations above so seeded plaintext NIKs get encrypted too.
+      try {
+        await runPiiProtectionMigration();
+      } catch (piiMigErr) {
+        console.warn('[MIGRATION] PII protection migration notice:', piiMigErr.message);
       }
     } catch (dbErr) {
       console.warn('[MYSQL] Connection warning:', dbErr.message);

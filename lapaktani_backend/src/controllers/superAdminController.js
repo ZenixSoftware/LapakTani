@@ -1,6 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
+const { withPresentedNik } = require('../utils/nikProtection');
 const redisClient = require('../config/redis');
 const nodeCache = require('../utils/nodeCache');
 const { getCompressionStats } = require('../middlewares/compressionMiddleware');
@@ -290,7 +291,7 @@ const getSuperAdminStores = async (req, res) => {
       success: true,
       count: rows.length,
       data: rows.map((r) => ({
-        ...r,
+        ...withPresentedNik(r, req.user, ['nik']),
         auto_kyc_passed: Boolean(Number(r.auto_kyc_passed || 0)),
         is_store_open: Boolean(Number(r.is_store_open ?? 1)),
       })),
@@ -386,7 +387,7 @@ const updateSuperAdminStoreStatus = async (req, res) => {
           : nextStoreStatus === 'APPROVED'
             ? `Toko '${store.nama_toko}' (${resolvedTier}) aktif/disetujui.`
             : `Toko '${store.nama_toko}' diperbarui ke ${nextStoreStatus}.`,
-      data: updated[0],
+      data: withPresentedNik(updated[0], req.user, ['nik']),
     });
   } catch (error) {
     if (connection) await connection.rollback().catch(() => {});

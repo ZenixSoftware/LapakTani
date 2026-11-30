@@ -48,6 +48,64 @@ export const resolveImageUrl = (url?: string | null): string | null => {
   return `${API_ORIGIN}${cleanPath}`;
 };
 
+/**
+ * Identity documents (e-KTP, selfie+KTP, store SK) are served only through the
+ * authenticated proxy GET /api/files/private/:category/:filename. Legacy public
+ * paths (uploads/ktp|docs|kyc/...) are mapped onto the proxy as well.
+ */
+const PRIVATE_FILE_SEGMENT = '/api/files/private/';
+const LEGACY_PRIVATE_PATH = /(?:^|\/)uploads\/(ktp|docs|kyc)\/([^/?#]+)$/i;
+const LEGACY_CATEGORY: Record<string, string> = { ktp: 'ktp', docs: 'store_sk', kyc: 'store_sk' };
+
+export const toPrivateFileUrl = (url?: string | null): string | null => {
+  if (!url || typeof url !== 'string' || !url.trim()) return null;
+  const trimmed = url.trim();
+  const idx = trimmed.indexOf(PRIVATE_FILE_SEGMENT);
+  if (idx !== -1) return `${API_ORIGIN}${trimmed.slice(idx)}`;
+  const legacy = trimmed.split('?')[0].match(LEGACY_PRIVATE_PATH);
+  if (legacy) return `${API_ORIGIN}${PRIVATE_FILE_SEGMENT}${LEGACY_CATEGORY[legacy[1].toLowerCase()]}/${legacy[2]}`;
+  return null;
+};
+
+export const isPrivateFileUrl = (url?: string | null): boolean => toPrivateFileUrl(url) !== null;
+
+/** Downloads a private document with Authorization + X-API-Key and returns it as a Blob. */
+export const fetchPrivateFileBlob = async (url: string, signal?: AbortSignal): Promise<Blob> => {
+  const privateUrl = toPrivateFileUrl(url);
+  if (!privateUrl) throw new Error('Bukan URL dokumen privat.');
+  const headers = createApiHeaders({ Accept: 'image/*,application/pdf' }, { includeAuth: true, isFormData: true });
+  const response = await fetch(privateUrl, { headers, signal, cache: 'no-store' });
+  if (!response.ok) {
+    throw new Error(
+      response.status === 403
+        ? 'Anda tidak memiliki izin melihat dokumen ini.'
+        : response.status === 401
+          ? 'Sesi berakhir. Silakan login ulang.'
+          : `Gagal memuat dokumen (HTTP ${response.status}).`
+    );
+  }
+  return response.blob();
+};
+
+/** Opens a private document (e.g. a PDF SK) in a new tab via a short-lived object URL. */
+export const openPrivateDocument = async (url: string): Promise<void> => {
+  const blob = await fetchPrivateFileBlob(url);
+  const objectUrl = URL.createObjectURL(blob);
+  // A same-origin blob: URL, so no 'noopener' (which would make window.open return null).
+  const win = window.open(objectUrl, '_blank');
+  if (win) {
+    win.opener = null;
+  } else {
+    // Popup blocked: fall back to a temporary link click.
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener';
+    anchor.click();
+  }
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+};
+
 export interface PendingFarmer {
   id: string;
   user_id: string;

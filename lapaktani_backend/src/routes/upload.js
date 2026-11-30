@@ -53,9 +53,10 @@ router.post(
   uploadController.uploadProductImage
 );
 
+// Identity documents require an authenticated owner (stored privately, see utils/privateFiles.js)
 router.post(
   '/ktp',
-  optionalVerifyToken,
+  verifyToken,
   createUploadFieldHandler(uploadKtpDocument),
   validateUploadMagicBytes,
   uploadController.uploadCategorizedFile('ktp')
@@ -63,7 +64,7 @@ router.post(
 
 router.post(
   '/store-sk',
-  optionalVerifyToken,
+  verifyToken,
   createUploadFieldHandler(uploadStoreSkDocument),
   validateUploadMagicBytes,
   uploadController.uploadCategorizedFile('docs')

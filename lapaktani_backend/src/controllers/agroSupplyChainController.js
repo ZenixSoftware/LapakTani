@@ -4,7 +4,9 @@ const redisClient = require('../config/redis');
 const nodeCache = require('../utils/nodeCache');
 const { applyNodeCacheHeader } = nodeCache;
 const jobQueue = require('../utils/jobQueue');
-const { encryptData, decryptData, maskNik } = require('../utils/encryption');
+const { encryptData } = require('../utils/encryption');
+const { sealNik, isMaskedNik, presentNik } = require('../utils/nikProtection');
+const { normalizeStoreDocumentUrl } = require('../utils/privateFiles');
 const { signUserToken } = require('../middlewares/authMiddleware');
 const superAdminController = require('./superAdminController');
 const b2bLotController = require('./b2bLotController');
@@ -14,15 +16,28 @@ const {
   getDecisionReports,
 } = require('./penyuluhController');
 
-function enrichStoreSecurityFields(row) {
+/**
+ * Shapes a store_applications row for API output: NIK is decrypted and masked by
+ * default; only Penyuluh / Super Admin viewers receive the full NIK. The blind
+ * index is never exposed.
+ */
+function enrichStoreSecurityFields(row, viewer) {
   if (!row) return row;
-  const plainNik = row.nik ? decryptData(row.nik) : null;
+  const { nik_hash: _omitHash, ...rest } = row;
+  const nikView = presentNik(row.nik, viewer);
   return {
-    ...row,
-    nik: plainNik,
-    nik_masked: plainNik ? maskNik(plainNik) : null,
-    nik_encrypted_preview: plainNik ? encryptData(plainNik) : null,
+    ...rest,
+    nik: nikView.value,
+    nik_masked: nikView.masked,
+    nik_encrypted_preview: row.nik ? encryptData(row.nik) : null,
   };
+}
+
+/** Parses an incoming store NIK: { seal } for a new NIK, { keep: true } for empty/masked input. */
+function parseStoreNikInput(rawNik) {
+  const raw = rawNik === undefined || rawNik === null ? '' : String(rawNik).trim();
+  if (!raw || isMaskedNik(raw)) return { keep: true, seal: null };
+  return { keep: false, seal: sealNik(raw) };
 }
 
 async function resolveUserSummary(userId) {
@@ -392,7 +407,7 @@ const getStoreApplicationsForPpl = async (req, res) => {
     );
 
     const villages = await resolveVillagesWithQuota();
-    const enrichedRows = rows.map(enrichStoreSecurityFields);
+    const enrichedRows = rows.map((row) => enrichStoreSecurityFields(row, req.user));
 
     return res.status(200).json({
       success: true,
@@ -406,7 +421,7 @@ const getStoreApplicationsForPpl = async (req, res) => {
   }
 };
 
-const processB2BVerification = async ({ id, actionOrStatus, rejection_reason, reviewerId }) => {
+const processB2BVerification = async ({ id, actionOrStatus, rejection_reason, reviewerId, viewer }) => {
   const normalized = String(actionOrStatus || '').trim().toUpperCase();
   const nextStatus = normalized === 'APPROVE' ? 'APPROVED' : (normalized === 'REJECT' ? 'REJECTED' : normalized);
 
@@ -474,7 +489,7 @@ const processB2BVerification = async ({ id, actionOrStatus, rejection_reason, re
     return {
       appRow,
       nextStatus,
-      updated: enrichStoreSecurityFields(updated[0]),
+      updated: enrichStoreSecurityFields(updated[0], viewer),
     };
   } catch (error) {
     if (connection) await connection.rollback().catch(() => {});
@@ -493,6 +508,7 @@ const verifyStoreApplication = async (req, res) => {
       actionOrStatus: status || action,
       rejection_reason,
       reviewerId: req.user.id,
+      viewer: req.user,
     });
     return res.status(200).json({
       success: true,
@@ -1043,7 +1059,7 @@ const getMyStoreApplication = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: {
-        application: appRow ? enrichStoreSecurityFields(appRow) : null,
+        application: appRow ? enrichStoreSecurityFields(appRow, req.user) : null,
         admin_tier: resolvedTier,
         is_b2b_verified: isB2bVerified,
         b2b_status: b2bStatus,
@@ -1188,12 +1204,20 @@ const applyForStore = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Nama toko wajib diisi.' });
     }
 
-    const cleanNik = nik ? String(nik).trim() : '';
-    if (cleanNik && (cleanNik.length !== 16 || !/^\d{16}$/.test(cleanNik))) {
+    let nikInput;
+    let storeDocUrl;
+    try {
+      nikInput = parseStoreNikInput(nik);
+    } catch (_) {
       return res.status(400).json({
         success: false,
         message: 'Jika diisi, NIK harus terdiri dari 16 digit angka.',
       });
+    }
+    try {
+      storeDocUrl = await normalizeStoreDocumentUrl(dokumen_syarat_url, userId);
+    } catch (docErr) {
+      return res.status(400).json({ success: false, code: docErr.code, message: docErr.message });
     }
 
     const { village, parsedProvId, parsedRegId, parsedDistId } = await resolveOrCreateVillage({
@@ -1231,7 +1255,7 @@ const applyForStore = async (req, res) => {
     if (existing.length > 0) {
       await pool.query(
         `UPDATE store_applications
-         SET nama_toko = ?, admin_tier = ?, tipe_pengelola = ?, nik = COALESCE(?, nik), no_hp = COALESCE(?, no_hp),
+         SET nama_toko = ?, admin_tier = ?, tipe_pengelola = ?, nik = COALESCE(?, nik), nik_hash = COALESCE(?, nik_hash), no_hp = COALESCE(?, no_hp),
              kapasitas_gudang_kg = ?, auto_kyc_passed = 1,
              province_id = ?, regency_id = ?, district_id = ?, village_id = ?, village_name = ?,
              postal_code = ?, alamat_lengkap = COALESCE(?, alamat_lengkap),
@@ -1244,7 +1268,8 @@ const applyForStore = async (req, res) => {
           String(nama_toko).trim(),
           finalTier,
           resolvedType,
-          cleanNik || null,
+          nikInput.seal ? nikInput.seal.cipher : null,
+          nikInput.seal ? nikInput.seal.hash : null,
           no_hp ? String(no_hp).trim() : null,
           parsedWarehouseCap,
           parsedProvId,
@@ -1254,7 +1279,7 @@ const applyForStore = async (req, res) => {
           village.name,
           postal_code || village.postal_code || '69472',
           alamat_lengkap || null,
-          dokumen_syarat_url || null,
+          storeDocUrl,
           Math.max(1, parseInt(default_min_wholesale_kg || 10, 10)),
           store_discount_banner || null,
           finalB2bStatus,
@@ -1265,14 +1290,15 @@ const applyForStore = async (req, res) => {
     } else {
       await pool.query(
         `INSERT INTO store_applications
-         (id, user_id, nama_toko, admin_tier, tipe_pengelola, nik, no_hp, kapasitas_gudang_kg, auto_kyc_passed, province_id, regency_id, district_id, village_id, village_name, postal_code, alamat_lengkap, dokumen_syarat_url, default_min_wholesale_kg, store_discount_banner, status, b2b_status, is_b2b_verified, is_store_open, reviewed_by_ppl)
-         VALUES (?, ?, ?, 'RETAIL_MERCHANT', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', 'NONE', 0, 1, 'SYSTEM_AUTO_ACTIVATE')`,
+         (id, user_id, nama_toko, admin_tier, tipe_pengelola, nik, nik_hash, no_hp, kapasitas_gudang_kg, auto_kyc_passed, province_id, regency_id, district_id, village_id, village_name, postal_code, alamat_lengkap, dokumen_syarat_url, default_min_wholesale_kg, store_discount_banner, status, b2b_status, is_b2b_verified, is_store_open, reviewed_by_ppl)
+         VALUES (?, ?, ?, 'RETAIL_MERCHANT', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', 'NONE', 0, 1, 'SYSTEM_AUTO_ACTIVATE')`,
         [
           appId,
           userId,
           String(nama_toko).trim(),
           resolvedType,
-          cleanNik || null,
+          nikInput.seal ? nikInput.seal.cipher : null,
+          nikInput.seal ? nikInput.seal.hash : null,
           no_hp ? String(no_hp).trim() : null,
           parsedWarehouseCap,
           parsedProvId,
@@ -1282,7 +1308,7 @@ const applyForStore = async (req, res) => {
           village.name,
           postal_code || village.postal_code || '69472',
           alamat_lengkap || null,
-          dokumen_syarat_url || 'uploads/kyc/retail_auto_activate.jpg',
+          storeDocUrl || '/api/files/private/store_sk/retail_auto_activate.jpg',
           Math.max(1, parseInt(default_min_wholesale_kg || 10, 10)),
           store_discount_banner || null,
         ]
@@ -1326,7 +1352,7 @@ const applyForStore = async (req, res) => {
       token: upgradedToken,
       user: upgradedUser,
       message: `Toko '${String(nama_toko).trim()}' langsung aktif sebagai Penjual Retail! Anda dapat mulai berjualan atau mengajukan upgrade Penjual B2B kapan saja.`,
-      data: enrichStoreSecurityFields(saved[0]),
+      data: enrichStoreSecurityFields(saved[0], req.user),
     });
   } catch (error) {
     console.error('[STORE] Error activating retail store:', error.message);
@@ -1360,8 +1386,10 @@ const requestB2BUpgrade = async (req, res) => {
       village_name,
     } = req.body || {};
 
-    const cleanNik = nik ? String(nik).trim() : '';
-    if (cleanNik && (cleanNik.length !== 16 || !/^\d{16}$/.test(cleanNik))) {
+    let nikInput;
+    try {
+      nikInput = parseStoreNikInput(nik);
+    } catch (_) {
       return res.status(400).json({
         success: false,
         message: 'NIK harus terdiri dari 16 digit angka yang valid.',
@@ -1383,14 +1411,19 @@ const requestB2BUpgrade = async (req, res) => {
         b2b_status: 'APPROVED',
         is_b2b_verified: true,
         message: 'Toko Anda sudah berstatus Penjual B2B Terverifikasi.',
-        data: existing[0] ? enrichStoreSecurityFields(existing[0]) : null,
+        data: existing[0] ? enrichStoreSecurityFields(existing[0], req.user) : null,
       });
     }
 
     const validTypes = ['POKTAN', 'KOPERASI', 'PENGEPUL_DESA', 'PEDAGANG_PASAR', 'WARUNG_SEMBAKO'];
     const cleanManagerType = String(tipe_pengelola || 'POKTAN').toUpperCase();
     const resolvedType = validTypes.includes(cleanManagerType) ? cleanManagerType : 'POKTAN';
-    const docUrl = sk_poktan_url || dokumen_syarat_url || null;
+    let docUrl;
+    try {
+      docUrl = await normalizeStoreDocumentUrl(sk_poktan_url || dokumen_syarat_url || null, userId);
+    } catch (docErr) {
+      return res.status(400).json({ success: false, code: docErr.code, message: docErr.message });
+    }
     const parsedWarehouseCap =
       kapasitas_gudang_kg !== undefined && Number(kapasitas_gudang_kg) > 0
         ? parseInt(kapasitas_gudang_kg, 10)
@@ -1403,6 +1436,7 @@ const requestB2BUpgrade = async (req, res) => {
          SET nama_toko = COALESCE(NULLIF(?, ''), nama_toko),
              tipe_pengelola = ?,
              nik = COALESCE(NULLIF(?, ''), nik),
+             nik_hash = COALESCE(NULLIF(?, ''), nik_hash),
              no_hp = COALESCE(NULLIF(?, ''), no_hp),
              kapasitas_gudang_kg = ?,
              alamat_lengkap = COALESCE(NULLIF(?, ''), alamat_lengkap),
@@ -1416,7 +1450,8 @@ const requestB2BUpgrade = async (req, res) => {
         [
           nama_toko ? String(nama_toko).trim() : '',
           resolvedType,
-          cleanNik,
+          nikInput.seal ? nikInput.seal.cipher : '',
+          nikInput.seal ? nikInput.seal.hash : '',
           no_hp ? String(no_hp).trim() : '',
           parsedWarehouseCap,
           alamat_lengkap ? String(alamat_lengkap).trim() : '',
@@ -1431,20 +1466,21 @@ const requestB2BUpgrade = async (req, res) => {
       const fallbackStoreName = (nama_toko && String(nama_toko).trim()) || `Lapak ${uRows[0]?.full_name || 'Mitra'}`;
       await pool.query(
         `INSERT INTO store_applications
-         (id, user_id, nama_toko, admin_tier, tipe_pengelola, nik, no_hp, kapasitas_gudang_kg, auto_kyc_passed, village_id, village_name, alamat_lengkap, dokumen_syarat_url, status, b2b_status, is_b2b_verified, is_store_open)
-         VALUES (?, ?, ?, 'RETAIL_MERCHANT', ?, ?, ?, ?, 1, ?, ?, ?, ?, 'APPROVED', 'PENDING_PPL', 0, 1)`,
+         (id, user_id, nama_toko, admin_tier, tipe_pengelola, nik, nik_hash, no_hp, kapasitas_gudang_kg, auto_kyc_passed, village_id, village_name, alamat_lengkap, dokumen_syarat_url, status, b2b_status, is_b2b_verified, is_store_open)
+         VALUES (?, ?, ?, 'RETAIL_MERCHANT', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, 'APPROVED', 'PENDING_PPL', 0, 1)`,
         [
           appId,
           userId,
           fallbackStoreName,
           resolvedType,
-          cleanNik || null,
+          nikInput.seal ? nikInput.seal.cipher : null,
+          nikInput.seal ? nikInput.seal.hash : null,
           no_hp ? String(no_hp).trim() : null,
           parsedWarehouseCap,
           village_id ? Number(village_id) : 109,
           village_name ? String(village_name).trim() : 'Dungkek',
           alamat_lengkap ? String(alamat_lengkap).trim() : null,
-          docUrl || 'uploads/docs/sk_poktan_upgrade.pdf',
+          docUrl || '/api/files/private/store_sk/sk_poktan_upgrade.pdf',
         ]
       );
     }
@@ -1456,7 +1492,7 @@ const requestB2BUpgrade = async (req, res) => {
       b2b_status: 'PENDING_PPL',
       is_b2b_verified: false,
       message: 'Pengajuan upgrade ke Penjual B2B Terverifikasi berhasil dikirim ke Penyuluh untuk diperiksa.',
-      data: enrichStoreSecurityFields(saved[0]),
+      data: enrichStoreSecurityFields(saved[0], req.user),
     });
   } catch (error) {
     console.error('[STORE_B2B_UPGRADE] Error requesting B2B upgrade:', error.message);
@@ -1507,7 +1543,7 @@ const updateStoreSettings = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: 'Pengaturan toko berhasil diperbarui.',
-      data: updated[0],
+      data: enrichStoreSecurityFields(updated[0], req.user),
     });
   } catch (error) {
     console.error('[STORE_SETTINGS] Error updating settings:', error.message);

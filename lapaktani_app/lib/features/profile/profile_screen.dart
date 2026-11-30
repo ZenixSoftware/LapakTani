@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/private_network_image.dart';
 import '../auth/auth_repository.dart';
 import '../order/order_history_screen.dart';
 import '../seller/seller_main_nav_screen.dart';
@@ -279,12 +280,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   shape: BoxShape.circle,
                   color: AppColors.primaryTint,
                   border: Border.all(color: AppColors.primaryBorder, width: 1.5),
-                  image: avatarUrl != null && avatarUrl.isNotEmpty
-                      ? DecorationImage(
-                          image: NetworkImage(avatarUrl),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
                 ),
                 child: avatarUrl == null || avatarUrl.isEmpty
                     ? Center(
@@ -297,7 +292,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       )
-                    : null,
+                    // The avatar is the selfie-with-KTP: a private document that
+                    // needs Authorization + X-API-Key, so it is loaded in-memory.
+                    : ClipOval(
+                        child: PrivateNetworkImage(
+                          url: avatarUrl,
+                          width: 56,
+                          height: 56,
+                        ),
+                      ),
               ),
               Positioned(
                 bottom: -1,

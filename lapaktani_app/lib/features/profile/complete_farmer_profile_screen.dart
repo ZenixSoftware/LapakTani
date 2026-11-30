@@ -103,8 +103,10 @@ class _CompleteFarmerProfileScreenState
     if (user != null) {
       final userProfile = await _profileRepository.getUserProfile(user.id);
       if (userProfile != null && mounted) {
+        // The API returns a masked NIK (e.g. 3529**********01); sending it back
+        // unchanged keeps the encrypted NIK already on file.
         if (userProfile['nik_number'] != null) {
-          _nikController.text = userProfile['nik_number'] as String;
+          _nikController.text = userProfile['nik_number'].toString();
         }
         if (userProfile['home_address'] != null) {
           _addressController.text = userProfile['home_address'] as String;
@@ -494,17 +496,17 @@ class _CompleteFarmerProfileScreenState
           ? _addressController.text.trim()
           : 'Desa ${_selectedVillage!.displayName}, Kec. ${_selectedDistrict!.displayName}, ${_selectedRegency!.displayName}, ${_selectedProvince!.displayName}';
 
-      // 1. Upload KTP Image to backend
+      // 1. Upload KTP Image to the PRIVATE identity store (owner-bound, never public)
       String? ktpImageUrl;
       try {
         final ktpRes = await ApiService.uploadImage(
-          '/upload/product-image',
+          '/upload/ktp',
           _selectedKtpFile!,
           fieldName: 'image',
         );
-        ktpImageUrl = ktpRes['data']?['image_url'] ??
-            ktpRes['image_url'] ??
-            ktpRes['data']?['relative_url'];
+        ktpImageUrl = ktpRes['data']?['relative_url'] ??
+            ktpRes['data']?['image_url'] ??
+            ktpRes['image_url'];
       } catch (uploadErr) {
         debugPrint('[KTP_UPLOAD] Warning: ${uploadErr.toString()}');
       }
@@ -513,14 +515,15 @@ class _CompleteFarmerProfileScreenState
       String? selfieImageUrl;
       if (_selectedSelfieFile != null) {
         try {
+          // Selfie shows the KTP card too, so it is stored privately as well.
           final selfieRes = await ApiService.uploadImage(
-            '/upload/product-image',
+            '/upload/ktp',
             _selectedSelfieFile!,
             fieldName: 'image',
           );
-          selfieImageUrl = selfieRes['data']?['image_url'] ??
-              selfieRes['image_url'] ??
-              selfieRes['data']?['relative_url'];
+          selfieImageUrl = selfieRes['data']?['relative_url'] ??
+              selfieRes['data']?['image_url'] ??
+              selfieRes['image_url'];
         } catch (uploadErr) {
           debugPrint('[SELFIE_UPLOAD] Warning: ${uploadErr.toString()}');
         }

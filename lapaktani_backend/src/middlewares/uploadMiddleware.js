@@ -15,13 +15,18 @@ const path = require('path');
 const fs = require('fs');
 const { v4: uuidv4 } = require('uuid');
 
+const { PRIVATE_DIRS } = require('../utils/privateFiles');
+
 const BASE_UPLOADS_DIR = path.resolve(__dirname, '../../public/uploads');
+// products & soil are public (served under /uploads); ktp & docs (store SK) are PRIVATE
+// identity documents stored outside the static mount and served via /api/files/private.
 const UPLOAD_SUBDIRS = {
   products: path.join(BASE_UPLOADS_DIR, 'products'),
-  ktp: path.join(BASE_UPLOADS_DIR, 'ktp'),
-  docs: path.join(BASE_UPLOADS_DIR, 'docs'),
+  ktp: PRIVATE_DIRS.ktp,
+  docs: PRIVATE_DIRS.store_sk,
   soil: path.join(BASE_UPLOADS_DIR, 'soil'),
 };
+const PRIVATE_UPLOAD_CATEGORIES = new Set(['ktp', 'docs']);
 
 for (const dirPath of Object.values(UPLOAD_SUBDIRS)) {
   if (!fs.existsSync(dirPath)) {
@@ -195,6 +200,7 @@ module.exports = {
   uploadStoreSkDocument,
   uploadFieldPhoto,
   UPLOAD_SUBDIRS,
+  PRIVATE_UPLOAD_CATEGORIES,
   createUploader,
   validateImageMagicBytes,
   validateFileMagicBytes,

@@ -181,3 +181,25 @@ Spesifikasi hanya mengenal ukuran 10 / 12 / 14 / 15 / 16 / 18+ px. Kenyataannya:
 3. Rotasi `LAPAKTANI_API_KEY` (di backend, web, dan app) serta Gemini API key, karena keduanya sudah dianggap terekspos.
 4. Build ulang dan deploy web portal agar bundle lama yang berisi password demo terganti.
 5. Ganti password akun `superadmin@lapaktani.id` dan akun demo lain di database produksi.
+
+---
+
+## 8. Perbaikan PII: Foto KTP Privat & Enkripsi NIK (30 November 2026)
+
+| Temuan | Status | Perubahan |
+|---|---|---|
+| 4.4 Foto KTP publik di `/uploads` | ✅ Diperbaiki | KTP, swafoto+KTP, dan SK toko kini disimpan di `lapaktani_backend/private_uploads/{ktp,store_sk}/` (di luar static mount, di-ignore git). Akses hanya lewat `GET /api/files/private/:kategori/:berkas` (X-API-Key + JWT, sanitasi `path.basename`). Hak akses: **pemilik**, **Penyuluh**, **Super Admin**; selain itu `403`. `/uploads/ktp`, `/uploads/docs`, `/uploads/kyc` kini `401`. |
+| Kepemilikan berkas | ✅ | Pemilik dicatat di tabel `private_files` saat unggah (endpoint `/api/upload/ktp` & `/store-sk` kini wajib login). Profil hanya boleh merujuk berkas privat milik sendiri — menempelkan URL KTP milik orang lain ditolak `400`. |
+| NIK plaintext di MySQL | ✅ Diperbaiki | `user_profiles.nik_number` dan `store_applications.nik` kini berisi ciphertext AES-256-GCM (`VARCHAR(255)`) + kolom `nik_hash` (HMAC-SHA256 blind index, kunci diturunkan dari `ENCRYPTION_SECRET`). Keunikan NIK dipindah dari kolom ciphertext ke `UNIQUE(nik_hash)`; pencarian memakai `nik_hash = ?`. |
+| Tampilan NIK | ✅ | Default termask (`3529**********01`). NIK lengkap hanya untuk Penyuluh & Super Admin (verifikasi). Dinas, Poktan, dan pemilik melihat versi termask. `nik_hash` tidak pernah dikirim ke klien. Klien boleh mengirim balik nilai termask = "NIK tidak berubah". |
+| Migrasi data lama | ✅ | `src/config/migrate_pii_protection.js` (idempoten, jalan saat startup): enkripsi NIK plaintext/`enc:v1`, isi `nik_hash`, pindahkan berkas identitas lama dari `public/uploads` (termasuk KTP lama yang dulu diunggah ke folder `products/`) ke penyimpanan privat dan tulis ulang URL-nya. |
+| Klien | ✅ | Web: komponen `PrivateImage` / `PrivateDocumentLink` (fetch ber-auth → Blob/ObjectURL, di-revoke saat unmount) dipakai di AuditDesk, FarmerDetailPanel, QueueTable, PenyuluhStoreAndForumHub. Flutter: unggah KTP & swafoto ke `/upload/ktp`, widget `PrivateNetworkImage` (header Authorization + X-API-Key, render dari memori). |
+
+### Hasil verifikasi
+- Uji end-to-end terhadap server & MySQL asli: **57/57 lulus** — 401 tanpa token/API key, 403 untuk petani lain/pembeli/penjual lain/dinas, 200 + byte identik untuk pemilik/Penyuluh/Super Admin, path traversal ditolak, gambar produk publik tetap 200, NIK tersimpan sebagai ciphertext + hash, duplikat NIK 409, backfill idempoten, `mvp-compliance` tetap **9/9 (100%)**.
+- `node --check` seluruh berkas backend, `npm run build` (web) exit 0, `flutter analyze` tanpa isu, `flutter test` 10/10 lulus.
+
+### Catatan
+- Model data belum mengenal penugasan Penyuluh ke desa/petani tertentu (semua Penyuluh melihat seluruh antrean verifikasi), sehingga akses dokumen diberikan berdasarkan peran Penyuluh.
+- `avatar_url` petani adalah swafoto yang memegang KTP; kini bersifat privat. Di feed edukasi, avatar penulis yang privat diganti `null` (klien menampilkan inisial).
+- Di server produksi, migrasi berjalan otomatis saat backend di-restart. Backup database terlebih dahulu.

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { type PendingFarmer, resolveImageUrl } from '../services/api';
+import { type PendingFarmer } from '../services/api';
+import { PrivateImage } from './ui/PrivateImage';
 import { StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface AuditDeskProps {
@@ -54,8 +55,9 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
       ? `${farmer.gps_latitude}, ${farmer.gps_longitude}`
       : '-6.812401, 107.618920';
 
-  const ktpImageUrl = resolveImageUrl(farmer.ktp_image_url);
-  const selfieImageUrl = resolveImageUrl(farmer.selfie_image_url || farmer.avatar_url);
+  // Private identity documents: loaded through the authenticated proxy by <PrivateImage>.
+  const ktpImageUrl = farmer.ktp_image_url || null;
+  const selfieImageUrl = farmer.selfie_image_url || farmer.avatar_url || null;
 
   const profileHeaderImg =
     selfieImageUrl ||
@@ -117,7 +119,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
             <div className="rounded-xl overflow-hidden border border-lt-border bg-lt-surface-canvas group hover:border-lt-primary transition-all">
               {ktpImageUrl ? (
                 <div className="relative h-28 w-full bg-lt-neutral overflow-hidden">
-                  <img
+                  <PrivateImage
                     src={ktpImageUrl}
                     alt="Foto e-KTP Asli"
                     className="w-full h-full object-cover"
@@ -161,7 +163,7 @@ export const AuditDesk: React.FC<AuditDeskProps> = ({
             <div className="rounded-xl overflow-hidden border border-lt-border bg-lt-surface-canvas group hover:border-lt-primary transition-all">
               {selfieImageUrl ? (
                 <div className="relative h-28 w-full bg-lt-neutral overflow-hidden">
-                  <img
+                  <PrivateImage
                     src={selfieImageUrl}
                     alt="Swafoto Petani + KTP"
                     className="w-full h-full object-cover"

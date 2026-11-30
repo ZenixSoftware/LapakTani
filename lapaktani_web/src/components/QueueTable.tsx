@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { type PendingFarmer, resolveImageUrl } from '../services/api';
+import { type PendingFarmer } from '../services/api';
+import { PrivateImage } from './ui/PrivateImage';
 import { StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface QueueTableProps {
@@ -217,10 +218,11 @@ export const QueueTable: React.FC<QueueTableProps> = ({
                       <td className="py-3.5 px-3">
                         <div className="flex items-center gap-3">
                           {(() => {
-                            const avatarSrc = resolveImageUrl(farmer.avatar_url || farmer.selfie_image_url);
+                            // Selfie-with-KTP is a private document: <PrivateImage> fetches it with auth headers.
+                            const avatarSrc = farmer.avatar_url || farmer.selfie_image_url || null;
                             return avatarSrc ? (
                               <div className="relative flex-shrink-0">
-                                <img
+                                <PrivateImage
                                   alt={displayName}
                                   className={`w-11 h-11 rounded-xl object-cover bg-lt-surface-canvas ${
                                     isSelected ? 'ring-2 ring-lt-primary' : ''

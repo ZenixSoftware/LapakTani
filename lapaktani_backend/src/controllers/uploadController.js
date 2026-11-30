@@ -1,3 +1,6 @@
+const { buildPrivateUrl, registerPrivateFile, deletePrivateFile, normalizeCategory } = require('../utils/privateFiles');
+const { PRIVATE_UPLOAD_CATEGORIES } = require('../middlewares/uploadMiddleware');
+
 const uploadCategorizedFile = (category = 'products') => async (req, res) => {
   try {
     if (!req.file) {
@@ -10,7 +13,24 @@ const uploadCategorizedFile = (category = 'products') => async (req, res) => {
     const protocol = req.protocol;
     const host = req.get('host');
     const cleanCategory = ['products', 'ktp', 'docs', 'soil'].includes(category) ? category : 'products';
-    const relativeUrl = `/uploads/${cleanCategory}/${req.file.filename}`;
+    const isPrivate = PRIVATE_UPLOAD_CATEGORIES.has(cleanCategory);
+    let relativeUrl = `/uploads/${cleanCategory}/${req.file.filename}`;
+
+    if (isPrivate) {
+      // Identity documents: owner-bound, never publicly reachable.
+      const privateCategory = normalizeCategory(cleanCategory);
+      relativeUrl = buildPrivateUrl(privateCategory, req.file.filename);
+      try {
+        await registerPrivateFile({
+          filename: req.file.filename,
+          category: privateCategory,
+          ownerUserId: req.user.id,
+        });
+      } catch (registryErr) {
+        deletePrivateFile(relativeUrl);
+        throw registryErr;
+      }
+    }
     const publicUrl = `${protocol}://${host}${relativeUrl}`;
 
     return res.status(200).json({
@@ -23,7 +43,8 @@ const uploadCategorizedFile = (category = 'products') => async (req, res) => {
         image_url: publicUrl,
         relative_url: relativeUrl,
         size: req.file.size,
-        mimetype: req.file.mimetype
+        mimetype: req.file.mimetype,
+        is_private: isPrivate
       }
     });
   } catch (error) {

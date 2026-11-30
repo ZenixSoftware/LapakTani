@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
+const { withPresentedNik } = require('../utils/nikProtection');
 const redisClient = require('../config/redis');
 const chatRealtimeHub = require('../utils/chatRealtimeHub');
 const { getEffectiveGeminiConfig } = require('../utils/systemSettingsService');
@@ -214,7 +215,7 @@ const getPendingFarmers = async (req, res) => {
       success: true,
       message: 'Daftar permohonan petani berhasil diambil.',
       total: rows.length,
-      data: rows
+      data: rows.map((row) => withPresentedNik(row, req.user))
     });
   } catch (error) {
     console.error('[PENYULUH] Error fetching pending farmers:', error.message);
@@ -279,7 +280,8 @@ const getAllFarmers = async (req, res) => {
       success: true,
       message: 'Daftar petani berhasil diambil.',
       total: rows.length,
-      data: rows
+      // Penyuluh see the full NIK for verification; Dinas / Admin get it masked.
+      data: rows.map((row) => withPresentedNik(row, req.user))
     });
   } catch (error) {
     console.error('[PENYULUH] Error fetching farmers:', error.message);

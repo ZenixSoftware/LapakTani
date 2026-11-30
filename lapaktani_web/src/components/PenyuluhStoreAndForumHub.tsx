@@ -17,6 +17,7 @@ import {
   type VillageQuotaRecord,
 } from '../services/api';
 import { PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
+import { PrivateDocumentLink } from './ui/PrivateImage';
 
 interface PenyuluhStoreAndForumHubProps {
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -376,7 +377,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                         </p>
                         <p className="text-[11px] text-lt-neutral-muted">
                           NIK: {app.nik || '-'} · HP: {app.no_hp || '-'} · Berkas:{' '}
-                          {app.dokumen_syarat_url || '-'}
+                          <PrivateDocumentLink url={app.dokumen_syarat_url} label="Lihat SK / berkas" />
                         </p>
                       </div>
                       {isPending && (

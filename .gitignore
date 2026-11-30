@@ -73,6 +73,9 @@ app.*.map.json
 /android/app/release
 
 # Runtime Uploads & Cache
+# Private identity documents (e-KTP, selfie+KTP, store SK) — never commit
+lapaktani_backend/private_uploads/
+private_uploads/
 lapaktani_backend/public/uploads/
 uploads/
 

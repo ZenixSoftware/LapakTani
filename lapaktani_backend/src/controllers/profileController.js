@@ -2,13 +2,19 @@ const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
-const { encryptData, decryptData, maskNik } = require('../utils/encryption');
+const { encryptData, maskNik } = require('../utils/encryption');
+const { sealNik, isMaskedNik, presentNik } = require('../utils/nikProtection');
+const { claimOwnedPrivateUrl, deletePrivateFile, parsePrivateUrl } = require('../utils/privateFiles');
 
 /**
  * Helper to delete uploaded files on disk during transaction rollback
  */
 const deleteUploadedFile = (fileUrl) => {
   if (!fileUrl || typeof fileUrl !== 'string') return;
+  if (parsePrivateUrl(fileUrl)) {
+    deletePrivateFile(fileUrl);
+    return;
+  }
   try {
     let relativePath = fileUrl.trim();
     if (relativePath.includes('/uploads/')) {
@@ -66,11 +72,35 @@ const setupFarmerProfile = async (req, res) => {
     });
   }
 
-  const sanitizedNik = String(rawNik).trim();
-  if (sanitizedNik.length !== 16) {
+  // NIK is stored encrypted (AES-256-GCM) + HMAC blind index; a masked value echoed back
+  // by the client ("3529**********01") means "keep the NIK already on file".
+  const keepExistingNik = isMaskedNik(rawNik);
+  let nikSeal = null;
+  if (!keepExistingNik) {
+    try {
+      nikSeal = sealNik(rawNik);
+    } catch (nikErr) {
+      nikSeal = null;
+    }
+    if (!nikSeal) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nomor Induk Kependudukan (NIK) harus terdiri dari 16 digit angka.'
+      });
+    }
+  }
+
+  // Identity photos must be private uploads owned by this user (POST /api/upload/ktp).
+  let ownedKtpUrl = null;
+  let ownedSelfieUrl = null;
+  try {
+    ownedKtpUrl = await claimOwnedPrivateUrl(ktp_image_url, userId, 'ktp');
+    ownedSelfieUrl = await claimOwnedPrivateUrl(selfie_image_url, userId, 'ktp');
+  } catch (claimErr) {
     return res.status(400).json({
       success: false,
-      message: 'Nomor Induk Kependudukan (NIK) harus terdiri dari 16 digit.'
+      code: claimErr.code || 'PRIVATE_FILE_FORBIDDEN',
+      message: claimErr.message
     });
   }
 
@@ -103,8 +133,8 @@ const setupFarmerProfile = async (req, res) => {
 
     if (userRows.length === 0) {
       await connection.rollback();
-      deleteUploadedFile(ktp_image_url);
-      deleteUploadedFile(selfie_image_url);
+      deleteUploadedFile(ownedKtpUrl);
+      deleteUploadedFile(ownedSelfieUrl);
       return res.status(404).json({
         success: false,
         message: 'Pengguna tidak ditemukan dalam sistem.'
@@ -152,25 +182,58 @@ const setupFarmerProfile = async (req, res) => {
       }
     }
 
+    const [currentNikRows] = await connection.query(
+      'SELECT nik_number, nik_hash FROM user_profiles WHERE user_id = ? LIMIT 1',
+      [userId]
+    );
+    if (keepExistingNik && !currentNikRows[0]?.nik_hash) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'NIK wajib diisi lengkap (16 digit).'
+      });
+    }
+
+    // Uniqueness via blind index (ciphertext uses random IVs, so it cannot be compared directly)
+    if (nikSeal) {
+      const [dupRows] = await connection.query(
+        'SELECT user_id FROM user_profiles WHERE nik_hash = ? AND user_id <> ? LIMIT 1',
+        [nikSeal.hash, userId]
+      );
+      if (dupRows.length > 0) {
+        await connection.rollback();
+        deleteUploadedFile(ownedKtpUrl);
+        deleteUploadedFile(ownedSelfieUrl);
+        return res.status(409).json({
+          success: false,
+          code: 'NIK_ALREADY_REGISTERED',
+          message: 'NIK ini sudah terdaftar pada akun lain.'
+        });
+      }
+    }
+
     // 1. Standard UPDATE operation since user_profiles is guaranteed to exist from registration
     await connection.query(
       `UPDATE user_profiles 
-       SET nik_number = ?,
+       SET nik_number = COALESCE(?, nik_number),
+           nik_hash = COALESCE(?, nik_hash),
            village_id = ?,
            detail_address = ?,
-           avatar_url = ?,
+           avatar_url = COALESCE(?, avatar_url),
            birth_date = ?,
            verification_status = 'pending'
        WHERE user_id = ?`,
       [
-        sanitizedNik,
+        nikSeal ? nikSeal.cipher : null,
+        nikSeal ? nikSeal.hash : null,
         resolvedVillageId,
         req.body.home_address || req.body.address || req.body.detail_address || null,
-        selfie_image_url || null,
+        ownedSelfieUrl,
         formattedBirthDate,
         userId
       ]
     );
+    const storedNik = nikSeal ? nikSeal.cipher : currentNikRows[0]?.nik_number;
 
     const [profileRows] = await connection.query(
       'SELECT id FROM user_profiles WHERE user_id = ? LIMIT 1',
@@ -185,7 +248,7 @@ const setupFarmerProfile = async (req, res) => {
        ON DUPLICATE KEY UPDATE
          farmer_group_id = VALUES(farmer_group_id),
          ktp_image_url = COALESCE(VALUES(ktp_image_url), ktp_image_url)`,
-      [userId, resolvedFarmerGroupId, ktp_image_url || null]
+      [userId, resolvedFarmerGroupId, ownedKtpUrl]
     );
 
     // 3. Save farm area details
@@ -214,9 +277,9 @@ const setupFarmerProfile = async (req, res) => {
       data: {
         profile_id: profileId,
         user_id: userId,
-        nik_number: sanitizedNik,
-        nik_masked: maskNik(sanitizedNik),
-        nik_encrypted_token: encryptData(sanitizedNik),
+        nik_number: maskNik(storedNik),
+        nik_masked: maskNik(storedNik),
+        nik_encrypted_token: storedNik || null,
         birth_date: formattedBirthDate,
         land_area_ha: landAreaNumber,
         village_id: resolvedVillageId,
@@ -231,8 +294,8 @@ const setupFarmerProfile = async (req, res) => {
       } catch (_) {}
     }
     // Delete orphan uploaded files on failure
-    deleteUploadedFile(ktp_image_url);
-    deleteUploadedFile(selfie_image_url);
+    deleteUploadedFile(ownedKtpUrl);
+    deleteUploadedFile(ownedSelfieUrl);
 
     console.error('[PROFILE] Error setting up farmer profile:', error.message);
     return res.status(500).json({
@@ -304,9 +367,11 @@ const getMyProfile = async (req, res) => {
       is_b2b_verified: Boolean(rows[0].is_b2b_verified)
     };
     if (profile.nik_number) {
-      profile.nik_number = decryptData(profile.nik_number);
-      profile.nik_masked = maskNik(profile.nik_number);
+      // Owners get the masked NIK; full NIK is reserved for Penyuluh / Super Admin verification.
+      const nikView = presentNik(profile.nik_number, req.user);
       profile.nik_encrypted_token = encryptData(profile.nik_number);
+      profile.nik_number = nikView.value;
+      profile.nik_masked = nikView.masked;
     }
 
     return res.status(200).json({

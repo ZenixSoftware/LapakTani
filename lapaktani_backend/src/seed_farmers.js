@@ -1,4 +1,6 @@
+require('dotenv').config({ quiet: true });
 const pool = require('./config/db');
+const { sealNik } = require('./utils/nikProtection');
 const { v4: uuidv4 } = require('uuid');
 
 async function seed() {
@@ -42,7 +44,9 @@ async function seed() {
   ];
 
   for (const f of seedFarmers) {
-    const [existing] = await pool.query('SELECT user_id FROM user_profiles WHERE nik_number = ?', [f.nik]);
+    // NIK is stored encrypted; look it up through the HMAC blind index.
+    const nikSeal = sealNik(f.nik);
+    const [existing] = await pool.query('SELECT user_id FROM user_profiles WHERE nik_hash = ?', [nikSeal.hash]);
     if (existing.length === 0) {
       const userId = uuidv4();
       const email = f.name.toLowerCase().replace(/[^a-z0-9]/g, '') + '@petani.lapaktani.id';
@@ -59,8 +63,8 @@ async function seed() {
       ]);
 
       const profileId = uuidv4();
-      await pool.query('INSERT INTO user_profiles (id, user_id, full_name, nik_number, phone, village_id, verification_status) VALUES (?, ?, ?, ?, ?, ?, "pending")', [
-        profileId, userId, f.name, f.nik, f.phone, villageId
+      await pool.query('INSERT INTO user_profiles (id, user_id, full_name, nik_number, nik_hash, phone, village_id, verification_status) VALUES (?, ?, ?, ?, ?, ?, ?, "pending")', [
+        profileId, userId, f.name, nikSeal.cipher, nikSeal.hash, f.phone, villageId
       ]);
 
       await pool.query('INSERT INTO farmer_profiles (user_id, farmer_group_id) VALUES (?, ?)', [

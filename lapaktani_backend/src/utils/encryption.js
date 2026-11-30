@@ -186,6 +186,23 @@ function verifyEncryptionSelfTest() {
   };
 }
 
+/**
+ * Deterministic HMAC-SHA256 blind index for equality lookups / uniqueness on
+ * encrypted values (e.g. NIK). Input is normalised to digits only. The HMAC key
+ * is derived from ENCRYPTION_SECRET with a domain-separation label so the index
+ * can never be used to recover the AES key. Returns null for empty input.
+ */
+function computeBlindIndex(plainText) {
+  if (plainText === undefined || plainText === null) return null;
+  const normalized = String(plainText).replace(/D/g, '');
+  if (!normalized) return null;
+  const hmacKey = crypto
+    .createHash('sha256')
+    .update(`lapaktani:blind-index:v1:${getEncryptionSecret()}`)
+    .digest();
+  return crypto.createHmac('sha256', hmacKey).update(normalized).digest('hex');
+}
+
 /** Throws at startup if the encryption secret is missing or unsafe. */
 function assertEncryptionConfigured() {
   getEncryptionSecret();
@@ -203,6 +220,7 @@ module.exports = {
   encryptJsonPayload,
   decryptJsonPayload,
   maskNik,
+  computeBlindIndex,
   verifyEncryptionSelfTest,
   assertEncryptionConfigured,
 };

@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
+const { withPresentedNik } = require('../utils/nikProtection');
 
 /**
  * Helper: Find Poktan info for a user and check if user is Chairman / Pengurus
@@ -98,7 +99,7 @@ const getMembers = async (req, res) => {
         u.full_name,
         u.email,
         COALESCE(up.phone, '-') AS phone,
-        COALESCE(up.nik_number, '-') AS nik_number,
+        up.nik_number,
         COALESCE(f.land_area_ha, 0.00) AS land_area_ha,
         COALESCE(f.soil_type, 'Subur') AS soil_type,
         f.gps_latitude,
@@ -127,7 +128,11 @@ const getMembers = async (req, res) => {
       },
       total_land_area_ha: Number(totalLandAreaHa.toFixed(2)),
       members_count: members.length,
-      members
+      // Poktan chairmen are not identity verifiers: NIK is always masked here.
+      members: members.map((m) => {
+        const shaped = withPresentedNik(m, req.user, ['nik_number']);
+        return { ...shaped, nik_number: shaped.nik_number || '-' };
+      })
     });
   } catch (error) {
     console.error('[POKTAN] Error fetching members:', error.message);

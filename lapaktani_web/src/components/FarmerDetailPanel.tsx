@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PrivateImage } from './ui/PrivateImage';
 import {
   ExternalLink,
   CreditCard,
@@ -51,7 +52,7 @@ export const FarmerDetailPanel = ({
         <div className="flex items-center gap-3">
           <div className="relative">
             {farmer.avatar_url ? (
-              <img
+              <PrivateImage
                 alt={`Foto Petani ${farmer.full_name}`}
                 className="w-11 h-11 rounded-xl object-cover border border-lt-border shadow-sm"
                 src={farmer.avatar_url}
@@ -118,7 +119,7 @@ export const FarmerDetailPanel = ({
 
           {/* Document Image Container */}
           <div className="relative w-full h-44 rounded-xl border border-lt-border bg-lt-neutral overflow-hidden group shadow-sm">
-            <img
+            <PrivateImage
               alt="Scan KTP Petani"
               className={`w-full h-full object-cover opacity-90 transition-transform duration-300 ${
                 isZoomed ? 'scale-125' : 'scale-100'
