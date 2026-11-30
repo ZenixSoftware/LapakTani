@@ -8,6 +8,7 @@ import '../../core/widgets/lapaktani_logo.dart';
 import '../../core/widgets/lapaktani_text_field.dart';
 import '../profile/complete_farmer_profile_screen.dart';
 import '../home/home_dashboard_screen.dart';
+import '../navigation/role_based_app_shell.dart';
 import 'auth_repository.dart';
 import 'store_registration_screen.dart';
 
@@ -21,6 +22,7 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _storeNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -32,6 +34,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _storeNameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
@@ -43,7 +46,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Anda harus menyetujui Syarat & Ketentuan.'),
-          backgroundColor: Color(0xFFDC2626),
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -59,6 +62,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'email': _emailController.text.trim(),
         'password': _passwordController.text,
         'role': _selectedRole.toLowerCase(),
+        if (_selectedRole == 'admin' && _storeNameController.text.trim().isNotEmpty)
+          'nama_toko': _storeNameController.text.trim(),
       });
 
       final Map<String, dynamic> data =
@@ -83,7 +88,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             content: Text(
               _selectedRole == 'petani'
                   ? 'Akun berhasil dibuat. Silakan lengkapi data legalitas kebun.'
-                  : 'Registrasi berhasil! Selamat datang di LapakTani.',
+                  : _selectedRole == 'admin'
+                      ? 'Toko Penjual Retail langsung aktif! Selamat datang di LapakTani.'
+                      : 'Registrasi berhasil! Selamat datang di LapakTani.',
             ),
             backgroundColor: AppColors.primary,
             duration: const Duration(seconds: 2),
@@ -96,6 +103,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
             MaterialPageRoute(
               builder: (_) => const CompleteFarmerProfileScreen(),
             ),
+          );
+        } else if (_selectedRole == 'admin') {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const RoleBasedAppShell()),
+            (route) => false,
           );
         } else {
           Navigator.of(context).pushAndRemoveUntil(
@@ -110,7 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(message),
-            backgroundColor: const Color(0xFFDC2626),
+            backgroundColor: AppColors.error,
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
           ),
@@ -121,7 +133,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Terjadi kesalahan: ${e.toString()}'),
-          backgroundColor: const Color(0xFFDC2626),
+          backgroundColor: AppColors.error,
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),
@@ -136,7 +148,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final isFarmer = _selectedRole == 'petani';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: AppColors.surfaceCanvas,
       body: Stack(
         children: [
           Positioned(
@@ -147,10 +159,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               height: 320,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFD1FAE5).withValues(alpha: 0.6),
+                color: AppColors.primaryTint.withValues(alpha: 0.6),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFD1FAE5).withValues(alpha: 0.6),
+                    color: AppColors.primaryTint.withValues(alpha: 0.6),
                     blurRadius: 90,
                     spreadRadius: 40,
                   ),
@@ -166,10 +178,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               height: 288,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFECFCCB).withValues(alpha: 0.4),
+                color: AppColors.primaryTint.withValues(alpha: 0.4),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFECFCCB).withValues(alpha: 0.4),
+                    color: AppColors.primaryTint.withValues(alpha: 0.4),
                     blurRadius: 80,
                     spreadRadius: 35,
                   ),
@@ -192,7 +204,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         onPressed: () => Navigator.of(context).pop(),
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF1E293B),
+                          foregroundColor: AppColors.neutral,
                           padding: const EdgeInsets.all(10),
                           elevation: 0,
                         ),
@@ -203,10 +215,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
+                          color: AppColors.primaryTint,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: const Color(0xFFA7F3D0),
+                            color: AppColors.primaryBorder,
                             width: 1,
                           ),
                         ),
@@ -225,7 +237,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             const Text(
                               'Panen Segar Harian',
                               style: TextStyle(
-                                color: Color(0xFF065F46),
+                                color: AppColors.primaryDark,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -249,7 +261,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             TextSpan(
                               text: 'Lapak',
                               style: TextStyle(
-                                color: Color(0xFF0F172A),
+                                color: AppColors.neutral,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -276,7 +288,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
+                            color: AppColors.neutral,
                           ),
                         ),
                         TextSpan(
@@ -297,7 +309,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         : 'Bergabung sekarang untuk belanja sayur dan buah segar langsung dari petani.',
                     style: const TextStyle(
                       fontSize: 13,
-                      color: Color(0xFF64748B),
+                      color: AppColors.neutralMuted,
                       height: 1.4,
                     ),
                   ),
@@ -305,10 +317,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: AppColors.surfaceCanvas,
                       borderRadius: BorderRadius.circular(30),
                       border: Border.all(
-                        color: const Color(0xFFE2E8F0),
+                        color: AppColors.border,
                         width: 1,
                       ),
                     ),
@@ -326,11 +338,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               curve: Curves.easeOutCubic,
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
-                                color: !isFarmer
+                                color: _selectedRole == 'pembeli'
                                     ? Colors.white
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(26),
-                                boxShadow: !isFarmer
+                                boxShadow: _selectedRole == 'pembeli'
                                     ? [
                                         BoxShadow(
                                           color: Colors.black
@@ -346,22 +358,83 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 children: [
                                   Icon(
                                     LucideIcons.shoppingBag,
-                                    size: 16,
-                                    color: !isFarmer
+                                    size: 15,
+                                    color: _selectedRole == 'pembeli'
                                         ? AppColors.primary
-                                        : const Color(0xFF64748B),
+                                        : AppColors.neutralMuted,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Pembeli',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: !isFarmer
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                      color: !isFarmer
-                                          ? const Color(0xFF0F172A)
-                                          : const Color(0xFF64748B),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      'Pembeli',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: _selectedRole == 'pembeli'
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: _selectedRole == 'pembeli'
+                                            ? AppColors.neutral
+                                            : AppColors.neutralMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              if (_selectedRole != 'admin') {
+                                setState(() => _selectedRole = 'admin');
+                              }
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                color: _selectedRole == 'admin'
+                                    ? AppColors.primary
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(26),
+                                boxShadow: _selectedRole == 'admin'
+                                    ? [
+                                        BoxShadow(
+                                          color: AppColors.primary
+                                              .withValues(alpha: 0.25),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    LucideIcons.store,
+                                    size: 15,
+                                    color: _selectedRole == 'admin'
+                                        ? Colors.white
+                                        : AppColors.neutralMuted,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      'Penjual',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: _selectedRole == 'admin'
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: _selectedRole == 'admin'
+                                            ? Colors.white
+                                            : AppColors.neutralMuted,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -400,23 +473,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(
-                                    LucideIcons.store,
-                                    size: 16,
+                                    LucideIcons.sprout,
+                                    size: 15,
                                     color: isFarmer
                                         ? Colors.white
-                                        : const Color(0xFF64748B),
+                                        : AppColors.neutralMuted,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Petani Mitra',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: isFarmer
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                      color: isFarmer
-                                          ? Colors.white
-                                          : const Color(0xFF64748B),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      'Petani',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: isFarmer
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: isFarmer
+                                            ? Colors.white
+                                            : AppColors.neutralMuted,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -431,20 +507,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
                     child: Container(
-                      key: ValueKey(isFarmer),
+                      key: ValueKey(_selectedRole),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 9,
                       ),
                       decoration: BoxDecoration(
-                        color: isFarmer
-                            ? const Color(0xFFFEF3C7)
-                            : const Color(0xFFECFDF5),
+                        color: isFarmer || _selectedRole == 'admin'
+                            ? AppColors.tertiaryTint
+                            : AppColors.primaryTint,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isFarmer
-                              ? const Color(0xFFFDE68A)
-                              : const Color(0xFFA7F3D0),
+                          color: isFarmer || _selectedRole == 'admin'
+                              ? AppColors.tertiaryBorder
+                              : AppColors.primaryBorder,
                           width: 1,
                         ),
                       ),
@@ -452,25 +528,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         children: [
                           Icon(
                             isFarmer
-                                ? LucideIcons.store
-                                : LucideIcons.checkCircle2,
+                                ? LucideIcons.sprout
+                                : _selectedRole == 'admin'
+                                    ? LucideIcons.store
+                                    : LucideIcons.checkCircle2,
                             size: 16,
-                            color: isFarmer
-                                ? const Color(0xFFB45309)
-                                : const Color(0xFF047857),
+                            color: isFarmer || _selectedRole == 'admin'
+                                ? AppColors.tertiaryText
+                                : AppColors.primaryDark,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               isFarmer
-                                  ? 'Akses pasar luas tanpa tengkulak dengan pembayaran transparan.'
-                                  : 'Akses produk panen subuh segar dan harga adil dari petani.',
+                                  ? 'Siarkan jadwal panen langsung ke Penyuluh dan Penjual B2B tanpa tengkulak.'
+                                  : _selectedRole == 'admin'
+                                      ? 'Toko Penjual Retail langsung aktif! Anda dapat mengajukan upgrade B2B kapan saja.'
+                                      : 'Akses belanja eceran & kontrak partai B2B langsung dari kebun petani.',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: isFarmer
-                                    ? const Color(0xFF92400E)
-                                    : const Color(0xFF065F46),
+                                color: isFarmer || _selectedRole == 'admin'
+                                    ? AppColors.tertiaryText
+                                    : AppColors.primaryDark,
                               ),
                             ),
                           ),
@@ -481,15 +561,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 18),
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 20,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      color: AppColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border),
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 22,
@@ -507,21 +581,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               prefixIcon: const Icon(
                                 LucideIcons.userCheck,
                                 size: 18,
-                                color: Color(0xFF64748B),
+                                color: AppColors.neutralMuted,
                               ),
                               filled: true,
-                              fillColor: const Color(0xFFF8FAFC),
+                              fillColor: AppColors.surfaceCanvas,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 12,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                borderSide: const BorderSide(color: AppColors.border),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                borderSide: const BorderSide(color: AppColors.border),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -534,6 +608,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 child: Text('Pembeli'),
                               ),
                               DropdownMenuItem(
+                                value: 'admin',
+                                child: Text('Penjual (Toko Retail)'),
+                              ),
+                              DropdownMenuItem(
                                 value: 'petani',
                                 child: Text('Petani'),
                               ),
@@ -544,6 +622,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               }
                             },
                           ),
+                          if (_selectedRole == 'admin') ...[
+                            const SizedBox(height: 14),
+                            LapaktaniTextField(
+                              controller: _storeNameController,
+                              label: 'Nama Lapak / Toko (Opsional)',
+                              hintText: 'Contoh: Lapak Sayur Segar Ibu Rina',
+                              prefixIcon: LucideIcons.store,
+                              textInputAction: TextInputAction.next,
+                            ),
+                          ],
                           const SizedBox(height: 14),
                           LapaktaniTextField(
                             controller: _nameController,
@@ -592,7 +680,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               margin: const EdgeInsets.only(right: 4),
                               decoration: const BoxDecoration(
                                 border: Border(
-                                  right: BorderSide(color: Color(0xFFE2E8F0)),
+                                  right: BorderSide(color: AppColors.border),
                                 ),
                               ),
                               child: const Row(
@@ -603,7 +691,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1E293B),
+                                      color: AppColors.neutral,
                                     ),
                                   ),
                                   SizedBox(width: 4),
@@ -612,7 +700,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF1E293B),
+                                      color: AppColors.neutral,
                                     ),
                                   ),
                                 ],
@@ -643,7 +731,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     ? LucideIcons.eye
                                     : LucideIcons.eyeOff,
                                 size: 19,
-                                color: const Color(0xFF94A3B8),
+                                color: AppColors.neutralSubtle,
                               ),
                               onPressed: () {
                                 setState(
@@ -685,7 +773,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   'Saya menyetujui Syarat & Ketentuan serta Kebijakan Privasi LapakTani.',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFF64748B),
+                                    color: AppColors.neutralMuted,
                                     height: 1.4,
                                   ),
                                 ),
@@ -732,7 +820,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             Text(
                                               isFarmer
                                                   ? 'Lanjut ke Profil Petani'
-                                                  : 'Daftar Sekarang',
+                                                  : _selectedRole == 'admin'
+                                                      ? 'Daftar & Aktifkan Toko'
+                                                      : 'Daftar Sekarang',
                                               style: const TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w700,
@@ -764,17 +854,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       const Text(
                         'Sudah punya akun?',
                         style: TextStyle(
                           fontSize: 13,
-                          color: Color(0xFF64748B),
+                          color: AppColors.neutralMuted,
                         ),
                       ),
-                      const SizedBox(width: 6),
                       GestureDetector(
                         onTap: () => Navigator.of(context).pop(),
                         child: const Text(
@@ -809,7 +901,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         color: AppColors.primary,
                       ),
                       label: const Text(
-                        'Daftar Pengajuan Buka Toko Desa (2 Tahap)',
+                        'Aktivasi Lapak Penjual Retail (Dengan Alamat Desa)',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,

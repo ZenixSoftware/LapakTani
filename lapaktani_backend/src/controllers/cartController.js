@@ -106,10 +106,20 @@ const addToCart = async (req, res) => {
         message: 'Akses tidak sah. Token otentikasi diperlukan.'
       });
     }
+    const callerRole = String(req.user?.role || '').toLowerCase();
+    const callerRoleId = Number(req.user?.role_id || 0);
+    if (callerRole === 'admin' || callerRoleId === 3) {
+      return res.status(403).json({
+        success: false,
+        code: 'SELLER_CANNOT_BUY',
+        message: 'Akun Penjual tidak dapat melakukan pembelian. Silakan beralih ke akun Pembeli.'
+      });
+    }
 
-    const rawProductId = req.body.product_id || req.body.productId || req.body.id;
-    const rawQty = req.body.quantity !== undefined ? req.body.quantity : (req.body.qty !== undefined ? req.body.qty : 1);
-    const gradeId = req.body.grade_id || req.body.gradeId;
+    const body = req.body || {};
+    const rawProductId = body.product_id || body.productId || body.id;
+    const rawQty = body.quantity !== undefined ? body.quantity : (body.qty !== undefined ? body.qty : 1);
+    const gradeId = body.grade_id || body.gradeId;
 
     if (!rawProductId) {
       return res.status(400).json({
@@ -214,9 +224,18 @@ const updateCartItem = async (req, res) => {
         message: 'Akses tidak sah.'
       });
     }
+    const callerRole = String(req.user?.role || '').toLowerCase();
+    const callerRoleId = Number(req.user?.role_id || 0);
+    if (callerRole === 'admin' || callerRoleId === 3) {
+      return res.status(403).json({
+        success: false,
+        code: 'SELLER_CANNOT_BUY',
+        message: 'Akun Penjual tidak dapat melakukan pembelian. Silakan beralih ke akun Pembeli.'
+      });
+    }
 
     const { id } = req.params;
-    const { quantity } = req.body;
+    const { quantity } = req.body || {};
 
     const numericQty = parseInt(quantity, 10);
     if (isNaN(numericQty) || numericQty < 0) {

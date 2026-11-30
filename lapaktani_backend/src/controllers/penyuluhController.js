@@ -1,6 +1,9 @@
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
 const redisClient = require('../config/redis');
+const chatRealtimeHub = require('../utils/chatRealtimeHub');
+const { getEffectiveGeminiConfig } = require('../utils/systemSettingsService');
+const { AI_PROVIDERS, generateProviderJson, validateProvider } = require('../utils/aiProviderClient');
 
 /**
  * Helper: safely post an ADVISORY_CARD to DM conversations with village/target farmers
@@ -55,6 +58,20 @@ async function broadcastAdvisoryToFarmerChat(penyuluhId, report) {
         [msgId, convId, penyuluhId, bodyText, metadata]
       );
       await pool.query('UPDATE chat_conversations SET updated_at = NOW() WHERE id = ?', [convId]);
+
+      try {
+        chatRealtimeHub.emitNewMessage([penyuluhId, farmer.id], {
+          id: msgId,
+          conversation_id: convId,
+          sender_id: penyuluhId,
+          sender_name: 'Penyuluh BPP',
+          sender_role: 'penyuluh',
+          message_type: 'ADVISORY_CARD',
+          body: bodyText,
+          metadata: JSON.parse(metadata),
+          created_at: new Date().toISOString()
+        });
+      } catch (_) {}
 
       const notifId = `ntf-${uuidv4().slice(0, 12)}`;
       await pool.query(
@@ -888,42 +905,36 @@ const generateRagDecision = async (req, res) => {
     };
 
     let synthesis = null;
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey && typeof fetch === 'function') {
+    const aiConfig = await getEffectiveGeminiConfig();
+    if (aiConfig.ragEnabled && aiConfig.apiKey && typeof fetch === 'function') {
       try {
+        const providerId = validateProvider(aiConfig.provider);
+        const providerLabel = AI_PROVIDERS[providerId]?.label || 'AI';
+        const modelName = aiConfig.model || AI_PROVIDERS[providerId]?.defaultModel || 'gemini-3.8-flash';
         const promptText = `Anda adalah Agronomis & Penyuluh BPP Kabupaten Sumenep. Analisislah data RAG real-time berikut dan berikan keputusan solusi masalah budidaya & kebijakan teknis dalam JSON valid dengan key: "decision_summary", "action_plan", "dinas_escalation_note", "farmer_field_steps" (array string).
 Data Lahan: ${JSON.stringify(primaryPlot)}
 Laporan Hama: ${JSON.stringify(pestAlerts)}
 Catatan Harian Petani: ${JSON.stringify(farmerLogs)}
 Instruksi tambahan PPL: ${query_prompt || 'Buat rekomendasi pemulihan kesuburan, pH, air, dan dukungan Dinas.'}`;
 
-        const resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: promptText }] }],
-              generationConfig: { responseMimeType: 'application/json' }
-            })
-          }
-        );
+        const llmRes = await generateProviderJson({
+          provider: providerId,
+          apiKey: aiConfig.apiKey,
+          model: modelName,
+          baseUrl: aiConfig.baseUrl,
+          prompt: promptText,
+        });
 
-        if (resp.ok) {
-          const json = await resp.json();
-          const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (rawText) {
-            const parsed = JSON.parse(rawText);
-            if (parsed.decision_summary && parsed.action_plan) {
-              synthesis = {
-                ...parsed,
-                synthesizer_engine: 'Gemini 2.5 Flash Grounded Agronomic RAG'
-              };
-            }
-          }
+        if (llmRes.ok && llmRes.parsedJson?.decision_summary && llmRes.parsedJson?.action_plan) {
+          synthesis = {
+            ...llmRes.parsedJson,
+            synthesizer_engine: `${providerLabel} (${modelName}) Grounded Agronomic RAG`,
+          };
+        } else if (!llmRes.ok) {
+          console.warn('[RAG_DECISION] LLM fallback activated:', llmRes.errorMessage);
         }
       } catch (llmErr) {
-        console.warn('[RAG_DECISION] Gemini fallback activated:', llmErr.message);
+        console.warn('[RAG_DECISION] LLM fallback activated:', llmErr.message);
       }
     }
 

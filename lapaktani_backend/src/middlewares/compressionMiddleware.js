@@ -46,6 +46,16 @@ const compressionMiddleware = (options = {}) => {
       return next();
     }
 
+    const acceptHeader = String(req.headers.accept || '').toLowerCase();
+    const rawOriginalPath = (req.originalUrl || '').split('?')[0];
+    if (
+      acceptHeader.includes('text/event-stream') ||
+      (req.path && req.path.endsWith('/chat/stream')) ||
+      rawOriginalPath.endsWith('/chat/stream')
+    ) {
+      return next();
+    }
+
     res.setHeader('X-Response-Compressed', 'true');
     res.setHeader('X-Compression-Engine', stats.engine);
     res.vary('Accept-Encoding');

@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:lapaktani_app/core/services/api_service.dart';
 import 'package:lapaktani_app/core/services/user_session.dart';
 import 'package:lapaktani_app/core/theme/app_colors.dart';
+import 'package:lapaktani_app/core/widgets/lapaktani_ui.dart';
 import 'package:lapaktani_app/features/auth/auth_repository.dart';
 import 'package:lapaktani_app/features/auth/login_screen.dart';
 import 'package:lapaktani_app/features/chat/screens/chat_list_screen.dart';
@@ -15,7 +16,6 @@ import 'package:lapaktani_app/features/community/screens/create_education_post_s
 import 'package:lapaktani_app/features/community/screens/education_feed_screen.dart';
 import 'package:lapaktani_app/features/community/screens/pest_alert_detail_screen.dart';
 import 'package:lapaktani_app/features/community/services/pest_alert_service.dart';
-import 'package:lapaktani_app/features/community/widgets/penyuluh_official_badge.dart';
 import 'package:lapaktani_app/features/penyuluh/screens/ppl_soil_checkup_screen.dart';
 
 class PenyuluhHubScreen extends StatefulWidget {
@@ -226,33 +226,14 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
     final penyuluhName = currentUser?.fullName ?? 'Ir. Ahmad Hidayat';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: AppColors.primary,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              penyuluhName,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            Text(
-              'Penyuluh Pertanian Lapangan (PPL) BPP Sumenep',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: LapakTaniAppBar(
+        title: penyuluhName,
+        subtitle: 'Penyuluh BPP Sumenep',
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.messageSquare, color: Colors.white),
+            icon: const Icon(LucideIcons.messageSquare, color: AppColors.primary, size: 20),
             tooltip: 'Pesan & Konsultasi DM',
             onPressed: () {
               Navigator.push(
@@ -262,7 +243,7 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(LucideIcons.logOut, color: Colors.white),
+            icon: const Icon(LucideIcons.logOut, color: AppColors.error, size: 20),
             tooltip: 'Keluar',
             onPressed: _handleLogout,
           ),
@@ -281,10 +262,6 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // CARD 1: Profil PPL & Official Verification Badge (US-18)
-                    _buildPplOfficialCard(),
-                    const SizedBox(height: 16),
-
                     // PORTAL WEB GIS: Eksklusif di Browser (ppl-lapaktani.velosixraptor.my.id)
                     _buildWebGisPortalCard(),
                     const SizedBox(height: 12),
@@ -327,207 +304,54 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
     );
   }
 
-  Widget _buildPplOfficialCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outline),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.infoSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  LucideIcons.shieldCheck,
-                  color: AppColors.info,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const PenyuluhOfficialBadge(),
-                    const SizedBox(height: 4),
-                    Text(
-                      'NIP: 19820315 200801 1 003 • BPP Lembang',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: AppColors.divider),
-          const SizedBox(height: 10),
-          Text(
-            'Sebagai PPL resmi berlisensi dinas pertanian, panduan budidaya yang Anda publikasikan otomatis membawa lencana terverifikasi untuk menjamin akurasi teknis bagi petani.',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11.5,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildWebGisPortalCard() {
     const portalUrl = 'https://ppl-lapaktani.velosixraptor.my.id';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.surfaceSoftBorder),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return LapakTaniCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  LucideIcons.globe,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Peta GIS & AI RAG Eksklusif di Web',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.warningSoft,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'WEB ONLY',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.warning,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Analisis spasial GIS, AI Decision Support (RAG) & eskalasi Dinas Pertanian Kab. Sumenep tersedia di Portal Web PPL.',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.surfaceSoftBorder),
-            ),
-            child: Row(
+          const Icon(LucideIcons.globe, size: 18, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(LucideIcons.link2, size: 15, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    portalUrl,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDark,
-                    ),
+                Text(
+                  'Portal Web GIS & AI',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.neutral,
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(const ClipboardData(text: portalUrl));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Tautan Portal Web GIS berhasil disalin.'),
-                        backgroundColor: AppColors.primary,
-                      ),
-                    );
-                  },
-                  icon: const Icon(LucideIcons.copy, size: 14),
-                  label: Text(
-                    'Salin URL',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
+                Text(
+                  'ppl-lapaktani.velosixraptor.my.id',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppColors.neutralMuted,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _openDirectChat(
-                targetRole: 'dinas',
-                title: 'Koordinasi Dinas Pertanian Sumenep',
-              ),
-              icon: const Icon(LucideIcons.messageSquare, size: 15),
-              label: Text(
-                'DM Langsung ke Dinas Pertanian',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(const ClipboardData(text: portalUrl));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Tautan Portal Web disalin.'),
+                  backgroundColor: AppColors.primary,
                 ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryDark,
-                side: const BorderSide(color: AppColors.surfaceSoftBorder),
-                backgroundColor: Colors.white,
+              );
+            },
+            child: Text(
+              'Salin',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
               ),
             ),
           ),
@@ -559,7 +383,7 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                 ),
                 child: const Icon(
                   LucideIcons.sparkles,
-                  color: AppColors.accent,
+                  color: AppColors.tertiaryText,
                   size: 21,
                 ),
               ),
@@ -1400,18 +1224,18 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
   Future<void> _verifyStoreApp(String id, String storeName, String status) async {
     setState(() => _busyStoreId = id);
     try {
-      await _apiService.verifyStoreApplicationByPpl(
+      await _apiService.verifyB2BUpgradeByPpl(
         id,
         status,
-        reason: status == 'REJECTED' ? 'Lengkapi syarat toko desa.' : null,
+        reason: status == 'REJECTED' ? 'Lengkapi syarat verifikasi B2B.' : null,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             status == 'APPROVED'
-                ? 'Toko $storeName disetujui menjadi Admin Toko!'
-                : 'Pengajuan toko $storeName ditolak.',
+                ? 'Toko $storeName disetujui menjadi Penjual B2B Terverifikasi!'
+                : 'Pengajuan upgrade B2B $storeName ditolak (tetap aktif sebagai Penjual Retail).',
           ),
           backgroundColor:
               status == 'APPROVED' ? AppColors.primary : AppColors.warning,
@@ -1679,17 +1503,20 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(
                 'Diskusi Khusus Antar-Penyuluh',
                 style: GoogleFonts.plusJakartaSans(
@@ -1760,6 +1587,8 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1767,9 +1596,11 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
   }
 
   Widget _buildStoreApprovalAndQuotaSection() {
-    final pendingStores = _storeApps
-        .where((s) => (s['status'] ?? '').toString().toUpperCase() == 'PENDING_PPL')
-        .toList();
+    final pendingStores = _storeApps.where((s) {
+      final st = (s['status'] ?? '').toString().toUpperCase();
+      final b2bSt = (s['b2b_status'] ?? '').toString().toUpperCase();
+      return b2bSt == 'PENDING_PPL' || st == 'PENDING_PPL';
+    }).toList();
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1784,11 +1615,11 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.store, color: AppColors.primary, size: 18),
+              const Icon(LucideIcons.badgeCheck, color: AppColors.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'ACC Toko & Kuota Toko Desa',
+                  'Verifikasi Upgrade Penjual B2B',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
@@ -1800,7 +1631,7 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                 onPressed: _showVillageQuotaDialog,
                 icon: const Icon(LucideIcons.slidersHorizontal, size: 13),
                 label: Text(
-                  'Atur Kuota',
+                  'Atur Desa',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -1812,16 +1643,16 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
           const SizedBox(height: 6),
           if (pendingStores.isEmpty)
             Text(
-              'Tidak ada pengajuan pembukaan toko baru yang menunggu ACC.',
+              'Tidak ada pengajuan upgrade Penjual B2B yang menunggu verifikasi.',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 11.5,
                 color: AppColors.textMuted,
               ),
             )
           else
-            ...pendingStores.take(3).map((app) {
+            ...pendingStores.take(5).map((app) {
               final id = app['id'].toString();
-              final name = (app['nama_toko'] ?? 'Toko Baru').toString();
+              final name = (app['nama_toko'] ?? 'Toko Penjual').toString();
               final village =
                   (app['resolved_village_name'] ?? app['village_name'] ?? 'Sumenep')
                       .toString();
@@ -1839,7 +1670,7 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$name (${app['tipe_pengelola']})',
+                      '$name (${app['tipe_pengelola'] ?? 'POKTAN'})',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -1852,6 +1683,15 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                         color: AppColors.textMuted,
                       ),
                     ),
+                    if (app['kapasitas_gudang_kg'] != null)
+                      Text(
+                        'Kapasitas Gudang: ${app['kapasitas_gudang_kg']} kg',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -1860,7 +1700,11 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                             onPressed: isBusy
                                 ? null
                                 : () => _verifyStoreApp(id, name, 'REJECTED'),
-                            child: const Text('Tolak'),
+                            child: const Text(
+                              'Tolak B2B',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1873,7 +1717,11 @@ class _PenyuluhHubScreenState extends State<PenyuluhHubScreen> {
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                             ),
-                            child: Text(isBusy ? 'Memproses...' : 'ACC Buka Toko'),
+                            child: Text(
+                              isBusy ? 'Memproses...' : 'ACC Penjual B2B',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                       ],

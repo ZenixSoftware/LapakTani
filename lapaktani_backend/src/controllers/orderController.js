@@ -15,9 +15,11 @@
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
+const chatRealtimeHub = require('../utils/chatRealtimeHub');
 const redisClient = require('../config/redis');
 const { encryptJsonPayload } = require('../utils/encryption');
 const { notifyTransactionEvent } = require('../utils/notificationService');
+const { calculateHybridRefundFee, recordPlatformFeeLedger } = require('../utils/refundHelper');
 
 const PAYMENT_GATEWAY_SERVER_KEY = process.env.PAYMENT_GATEWAY_SERVER_KEY || process.env.MIDTRANS_SERVER_KEY || '';
 
@@ -122,6 +124,15 @@ const checkoutOrder = async (req, res) => {
       message: 'Akses ditolak. Pengguna belum diautentikasi.'
     });
   }
+  const callerRole = String(req.user?.role || '').toLowerCase();
+  const callerRoleId = Number(req.user?.role_id || 0);
+  if (callerRole === 'admin' || callerRoleId === 3) {
+    return res.status(403).json({
+      success: false,
+      code: 'SELLER_CANNOT_BUY',
+      message: 'Akun Penjual tidak dapat melakukan pembelian. Silakan beralih ke akun Pembeli.'
+    });
+  }
 
   const {
     items,
@@ -129,7 +140,7 @@ const checkoutOrder = async (req, res) => {
     shipping_fee = 0,
     courier_service = 'Kurir Pendingin Mitra',
     payment_method = 'LAPAKPAY_SIMULATOR'
-  } = req.body;
+  } = req.body || {};
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
@@ -507,31 +518,50 @@ const checkoutOrder = async (req, res) => {
             ? ` • Nota B2B: ${wholesaleAgreementNote}`
             : '';
 
+        const orderMsgId = `msg-${uuidv4().slice(0, 12)}`;
+        const orderMsgBody = `Pesanan Baru #${invoiceNumber} [${tierLabel}] — ${itemsSummary} @ Rp ${Number(appliedUnitPrice || 0).toLocaleString('id-ID')}/kg (Total Rp ${Number(totalAmount).toLocaleString('id-ID')}${discountSaved > 0 ? `, Hemat Rp ${Number(discountSaved).toLocaleString('id-ID')}` : ''})${agreeSnippet}`;
+        const orderMsgMeta = {
+          order_id: orderId,
+          invoice_number: invoiceNumber,
+          items_summary: itemsSummary,
+          order_tier: orderTier,
+          applied_unit_price: appliedUnitPrice,
+          discount_saved: discountSaved,
+          wholesale_agreement_accepted: Boolean(wholesaleAgreementAccepted),
+          wholesale_agreement_note: wholesaleAgreementNote,
+          total_amount: totalAmount,
+          shipping_fee: numericShippingFee,
+          delivery_address: cleanAddress,
+          status: initialOrderStatus,
+          escrow_encrypted_seal: escrowSeal
+        };
+
         await pool.query(
           `INSERT INTO chat_messages (id, conversation_id, sender_id, message_type, body, metadata_json)
            VALUES (?, ?, ?, 'ORDER_CARD', ?, ?)`,
           [
-            `msg-${uuidv4().slice(0, 12)}`,
+            orderMsgId,
             convId,
             userId,
-            `Pesanan Baru #${invoiceNumber} [${tierLabel}] — ${itemsSummary} @ Rp ${Number(appliedUnitPrice || 0).toLocaleString('id-ID')}/kg (Total Rp ${Number(totalAmount).toLocaleString('id-ID')}${discountSaved > 0 ? `, Hemat Rp ${Number(discountSaved).toLocaleString('id-ID')}` : ''})${agreeSnippet}`,
-            JSON.stringify({
-              order_id: orderId,
-              invoice_number: invoiceNumber,
-              items_summary: itemsSummary,
-              order_tier: orderTier,
-              applied_unit_price: appliedUnitPrice,
-              discount_saved: discountSaved,
-              wholesale_agreement_accepted: Boolean(wholesaleAgreementAccepted),
-              wholesale_agreement_note: wholesaleAgreementNote,
-              total_amount: totalAmount,
-              shipping_fee: numericShippingFee,
-              delivery_address: cleanAddress,
-              status: initialOrderStatus,
-              escrow_encrypted_seal: escrowSeal
-            })
+            orderMsgBody,
+            JSON.stringify(orderMsgMeta)
           ]
         );
+        await pool.query('UPDATE chat_conversations SET updated_at = NOW() WHERE id = ?', [convId]);
+
+        try {
+          chatRealtimeHub.emitNewMessage([userId, poktanAdminId], {
+            id: orderMsgId,
+            conversation_id: convId,
+            sender_id: userId,
+            sender_name: req.user?.email || 'Pembeli',
+            sender_role: 'pembeli',
+            message_type: 'ORDER_CARD',
+            body: orderMsgBody,
+            metadata: orderMsgMeta,
+            created_at: new Date().toISOString()
+          });
+        } catch (_) {}
 
         await pool.query(
           `INSERT INTO notifications (id, user_id, title, message, type, reference_id, is_read)
@@ -1294,6 +1324,141 @@ const updateOrderStatus = async (req, res) => {
   }
 };
 
+/**
+ * Cancel paid/pending order with Capped Hybrid Refund Fee
+ * Endpoint: POST /api/orders/:id/cancel-with-refund
+ */
+const cancelOrderWithRefund = async (req, res) => {
+  const userId = req.user ? req.user.id : null;
+  const { id } = req.params;
+  const { cancelled_by = 'BUYER', reason = 'Pembatalan pesanan oleh pembeli' } = req.body || {};
+
+  if (!userId) {
+    return res.status(401).json({ success: false, message: 'Akses ditolak. Token tidak valid.' });
+  }
+
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    const [orders] = await connection.query(
+      'SELECT * FROM orders WHERE (id = ? OR invoice_number = ?) LIMIT 1 FOR UPDATE',
+      [id, id]
+    );
+    if (orders.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan.' });
+    }
+
+    const order = orders[0];
+    if (String(order.order_status).toUpperCase() === 'CANCELLED') {
+      await connection.rollback();
+      return res.status(409).json({ success: false, message: 'Pesanan ini sudah dibatalkan sebelumnya.' });
+    }
+
+    const buyerId = order.buyer_id || order.user_id;
+    const isBuyer = String(buyerId) === String(userId);
+    const callerRole = String(req.user?.role || '').toLowerCase();
+    const callerRoleId = Number(req.user?.role_id || 0);
+    const [sellerRows] = await connection.query(
+      `SELECT 1 FROM order_items oi
+       JOIN products p ON (oi.product_id = p.id OR CAST(oi.product_id AS CHAR) = CAST(p.id AS CHAR))
+       WHERE oi.order_id = ? AND p.farmer_id = ? LIMIT 1`,
+      [order.id, userId]
+    );
+    const isSellerOrAdmin =
+      sellerRows.length > 0 ||
+      ['admin', 'superadmin'].includes(callerRole) ||
+      callerRoleId === 3 ||
+      callerRoleId === 6;
+
+    if (!isBuyer && !isSellerOrAdmin) {
+      await connection.rollback();
+      return res.status(403).json({
+        success: false,
+        message: 'Akses ditolak. Anda tidak memiliki hak untuk membatalkan pesanan ini.'
+      });
+    }
+
+    const requestedActor = req.body?.cancelled_by ? String(req.body.cancelled_by).toUpperCase() : null;
+    const actor = (requestedActor === 'SELLER' || (!requestedActor && !isBuyer)) && isSellerOrAdmin ? 'SELLER' : 'BUYER';
+
+    const grossAmount = Number(order.total_amount || order.total_payment || 0);
+    const refundInfo = calculateHybridRefundFee(grossAmount, actor);
+
+    // Restore product stock
+    const [items] = await connection.query('SELECT product_id, quantity FROM order_items WHERE order_id = ?', [order.id]);
+    for (const item of items) {
+      await connection.query('UPDATE products SET stock_kg = stock_kg + ? WHERE id = ?', [
+        Number(item.quantity || 0),
+        item.product_id,
+      ]);
+    }
+
+    // Credit refunded amount back to buyer wallet if previously paid
+    if (String(order.payment_status).toUpperCase() === 'PAID' && buyerId && refundInfo.refundedAmount > 0) {
+      await connection.query(
+        'UPDATE user_profiles SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE user_id = ? OR id = ?',
+        [refundInfo.refundedAmount, buyerId, buyerId]
+      ).catch(() => {});
+    }
+
+    await connection.query(
+      "UPDATE orders SET order_status = 'CANCELLED', payment_status = 'REFUNDED', updated_at = NOW() WHERE id = ?",
+      [order.id]
+    );
+
+    const ledgerId = await recordPlatformFeeLedger(connection, {
+      refId: order.id,
+      refType: 'ORDER',
+      userId,
+      cancelledBy: refundInfo.cancelledBy,
+      grossAmount: refundInfo.grossAmount,
+      feeCharged: refundInfo.feeCharged,
+      refundedAmount: refundInfo.refundedAmount,
+      reason,
+    });
+
+    await connection.commit();
+    await redisClient.delCache('lapaktani_catalog').catch(() => {});
+
+    notifyTransactionEvent({
+      eventType: 'ORDER_CANCELLED',
+      orderId: order.id,
+      invoiceNumber: order.invoice_number,
+      buyerId,
+      sellerId: userId,
+      totalAmount: refundInfo.refundedAmount,
+      status: 'CANCELLED',
+      message: `Pesanan ${order.invoice_number || order.id} dibatalkan (${refundInfo.cancelledBy}). Potongan biaya aplikasi: Rp ${refundInfo.feeCharged.toLocaleString('id-ID')}. Dana kembali: Rp ${refundInfo.refundedAmount.toLocaleString('id-ID')}.`,
+    }).catch(() => {});
+
+    return res.status(200).json({
+      success: true,
+      message: `Pesanan dibatalkan. Dana dikembalikan Rp ${refundInfo.refundedAmount.toLocaleString('id-ID')} (Biaya aplikasi: Rp ${refundInfo.feeCharged.toLocaleString('id-ID')}).`,
+      data: {
+        ledger_id: ledgerId,
+        order_id: order.id,
+        invoice_number: order.invoice_number,
+        order_status: 'CANCELLED',
+        payment_status: 'REFUNDED',
+        cancelled_by: refundInfo.cancelledBy,
+        gross_amount: refundInfo.grossAmount,
+        fee_charged: refundInfo.feeCharged,
+        refunded_amount: refundInfo.refundedAmount,
+        fee_formula: refundInfo.feeFormula,
+      },
+    });
+  } catch (error) {
+    if (connection) await connection.rollback().catch(() => {});
+    console.error('[ORDER] cancelOrderWithRefund error:', error.message);
+    return res.status(500).json({ success: false, message: 'Gagal memproses pembatalan dan refund pesanan.' });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
 module.exports = {
   checkoutOrder,
   handlePaymentWebhook,
@@ -1302,5 +1467,6 @@ module.exports = {
   getMyOrders,
   getFarmerOrders,
   updateOrderStatus,
-  getOrderById
+  getOrderById,
+  cancelOrderWithRefund
 };

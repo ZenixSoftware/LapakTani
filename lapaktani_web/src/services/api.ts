@@ -1,8 +1,36 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://api-lapaktani.velosixraptor.my.id/api').replace(/\/+$/, '');
 const API_ORIGIN = API_BASE_URL.replace(/\/api$/, '');
-const API_KEY = import.meta.env.VITE_API_KEY || '';
+const API_KEY = (import.meta.env.VITE_API_KEY || '').trim();
+export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 export const TOKEN_KEY = 'lapaktani_token';
 export const USER_KEY = 'lapaktani_user';
+export const RECENT_LOGINS_KEY = 'lapaktani_recent_logins';
+
+/**
+ * Shared header builder ensuring every LapakTani Web request carries X-API-Key.
+ */
+export const createApiHeaders = (
+  extraHeaders?: HeadersInit,
+  options: { includeAuth?: boolean; isFormData?: boolean } = {}
+): Headers => {
+  if (!API_KEY) {
+    throw new Error('Konfigurasi VITE_API_KEY tidak ditemukan pada aplikasi web.');
+  }
+
+  const headers = new Headers(extraHeaders || {});
+  if (!headers.has('Content-Type') && !options.isFormData) {
+    headers.set('Content-Type', 'application/json');
+  }
+  headers.set('X-API-Key', API_KEY);
+
+  if (options.includeAuth) {
+    const token = getAuthToken();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+  return headers;
+};
 
 /**
  * Resolves local/relative or Android-emulated image URLs to accessible backend URLs
@@ -57,8 +85,61 @@ export interface AuthUser {
   email: string;
   role_id: number;
   role: string;
+  admin_tier?: 'B2B_OFFTAKER' | 'RETAIL_MERCHANT' | string | null;
   is_verified?: boolean;
+  picture?: string | null;
 }
+
+export interface RecentLoginAccount {
+  email: string;
+  full_name: string;
+  role: string;
+  role_id?: number;
+  provider: 'password' | 'google';
+  picture?: string | null;
+  last_login_at: string;
+}
+
+export const getRecentLogins = (): RecentLoginAccount[] => {
+  try {
+    const raw = localStorage.getItem(RECENT_LOGINS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RecentLoginAccount[]).slice(0, 3) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const saveRecentLogin = (account: RecentLoginAccount): void => {
+  try {
+    const cleanEmail = account.email.trim().toLowerCase();
+    if (!cleanEmail) return;
+    const existing = getRecentLogins().filter(
+      (item) => item.email.trim().toLowerCase() !== cleanEmail
+    );
+    const updated: RecentLoginAccount[] = [
+      { ...account, email: cleanEmail },
+      ...existing,
+    ].slice(0, 3);
+    localStorage.setItem(RECENT_LOGINS_KEY, JSON.stringify(updated));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+export const removeRecentLogin = (email: string): RecentLoginAccount[] => {
+  const cleanEmail = email.trim().toLowerCase();
+  const next = getRecentLogins().filter(
+    (item) => item.email.trim().toLowerCase() !== cleanEmail
+  );
+  try {
+    localStorage.setItem(RECENT_LOGINS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+};
 
 export interface LoginResponse {
   success: boolean;
@@ -119,18 +200,10 @@ export const authFetch = async (
   input: string,
   init: RequestInit = {}
 ): Promise<Response> => {
-  const token = getAuthToken();
-  const headers = new Headers(init.headers || {});
-
-  if (!headers.has('Content-Type') && !(init.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  headers.set('X-API-Key', API_KEY);
-
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
+  const headers = createApiHeaders(init.headers, {
+    includeAuth: true,
+    isFormData: init.body instanceof FormData,
+  });
 
   const response = await fetch(input, {
     ...init,
@@ -149,10 +222,7 @@ export const loginPenyuluh = async (
 ): Promise<LoginResponse> => {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-Key': API_KEY,
-    },
+    headers: createApiHeaders(),
     body: JSON.stringify({ email, password }),
   });
 
@@ -167,9 +237,82 @@ export const loginPenyuluh = async (
   }
   if (data.user) {
     setStoredUser(data.user);
+    saveRecentLogin({
+      email: data.user.email,
+      full_name: data.user.full_name,
+      role: data.user.role,
+      role_id: data.user.role_id,
+      provider: 'password',
+      picture: data.user.picture ?? null,
+      last_login_at: new Date().toISOString(),
+    });
   }
 
   return data;
+};
+
+/**
+ * Authenticate Portal Web user via verified Google / Gmail ID token
+ */
+export const loginWithGoogleToken = async (idToken: string): Promise<LoginResponse> => {
+  const response = await fetch(`${API_BASE_URL}/auth/google`, {
+    method: 'POST',
+    headers: createApiHeaders(),
+    body: JSON.stringify({ id_token: idToken, mode: 'web_portal' }),
+  });
+
+  const data: LoginResponse = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || 'Gagal masuk dengan akun Google.');
+  }
+
+  if (data.token) {
+    setAuthToken(data.token);
+  }
+  if (data.user) {
+    setStoredUser(data.user);
+    saveRecentLogin({
+      email: data.user.email,
+      full_name: data.user.full_name,
+      role: data.user.role,
+      role_id: data.user.role_id,
+      provider: 'google',
+      picture: data.user.picture ?? null,
+      last_login_at: new Date().toISOString(),
+    });
+  }
+
+  return data;
+};
+
+/**
+ * Fetch current authenticated user session from GET /api/auth/me and sync localStorage
+ */
+export const fetchCurrentUser = async (): Promise<{ token: string; user: AuthUser }> => {
+  const response = await authFetch(`${API_BASE_URL}/auth/me`);
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      removeAuthToken();
+      throw new Error('401: Sesi tidak valid atau kedaluwarsa.');
+    }
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Gagal memverifikasi sesi: status ${response.status}`);
+  }
+
+  const result = await response.json();
+  const token: string = result.token || getAuthToken() || '';
+  const user: AuthUser = result.user || result.data;
+
+  if (token) {
+    setAuthToken(token);
+  }
+  if (user) {
+    setStoredUser(user);
+  }
+
+  return { token, user };
 };
 
 /**
@@ -502,9 +645,11 @@ export interface StoreApplicationRecord {
   id: string;
   user_id: string;
   nama_toko: string;
-  tipe_pengelola: 'POKTAN' | 'KOPERASI' | 'PENGEPUL_DESA';
+  admin_tier?: 'B2B_OFFTAKER' | 'RETAIL_MERCHANT' | string;
+  tipe_pengelola: 'POKTAN' | 'KOPERASI' | 'PENGEPUL_DESA' | 'PEDAGANG_PASAR' | 'WARUNG_SEMBAKO' | string;
   nik?: string | null;
   no_hp?: string | null;
+  kapasitas_gudang_kg?: number | null;
   village_id: number;
   village_name: string;
   resolved_village_name?: string;
@@ -513,6 +658,8 @@ export interface StoreApplicationRecord {
   dokumen_syarat_url?: string | null;
   default_min_wholesale_kg: number;
   status: 'DRAFT_FROZEN' | 'PENDING_PPL' | 'APPROVED' | 'REJECTED';
+  b2b_status?: 'NONE' | 'PENDING_PPL' | 'APPROVED' | 'REJECTED';
+  is_b2b_verified?: boolean | number;
   rejection_reason?: string | null;
   applicant_name?: string | null;
   applicant_email?: string | null;
@@ -650,22 +797,24 @@ export const fetchStoreApplications = async (): Promise<{
   };
 };
 
-export const verifyStoreApplication = async (
+export const verifyB2BUpgrade = async (
   id: string,
   status: 'APPROVED' | 'REJECTED',
   rejection_reason?: string
 ): Promise<StoreApplicationRecord> => {
-  const response = await authFetch(`${API_BASE_URL}/penyuluh/store-applications/${id}/verify`, {
+  const response = await authFetch(`${API_BASE_URL}/penyuluh/stores/${id}/verify-b2b`, {
     method: 'PUT',
     body: JSON.stringify({ status, rejection_reason }),
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
-    throw new Error(err.message || `Gagal memverifikasi toko (${response.status})`);
+    throw new Error(err.message || `Gagal memverifikasi upgrade Penjual B2B (${response.status})`);
   }
   const result = await response.json();
   return result.data as StoreApplicationRecord;
 };
+
+export const verifyStoreApplication = verifyB2BUpgrade;
 
 export const updateVillageStoreQuota = async (payload: {
   village_id: number;
@@ -745,7 +894,7 @@ export const createVillageForumPost = async (payload: {
 };
 
 // ============================================================================
-// 5-Role Web Direct Messaging (Dinas <-> Penyuluh <-> Petani / Admin Toko)
+// 5-Role Web Direct Messaging (Dinas <-> Penyuluh <-> Petani / Penjual)
 // ============================================================================
 
 export interface WebChatParticipant {
@@ -756,6 +905,7 @@ export interface WebChatParticipant {
   role: string;
   village_id?: number | null;
   village_name?: string | null;
+  online?: boolean;
 }
 
 export interface WebChatMessage {
@@ -777,10 +927,25 @@ export interface WebChatConversation {
   title?: string | null;
   participants: WebChatParticipant[];
   other_participant?: WebChatParticipant | null;
+  other_last_read_at?: string | null;
+  other_online?: boolean;
   last_message?: WebChatMessage | null;
   unread_count: number;
   updated_at?: string | null;
 }
+
+export interface WebChatMessagesWithMeta {
+  messages: WebChatMessage[];
+  other_last_read_at: string | null;
+  other_online: boolean;
+}
+
+export type WebChatRealtimeEvent =
+  | { type: 'chat:connected'; data: { user_id: string; online_user_ids: string[]; server_time: string } }
+  | { type: 'chat:message'; data: { message: WebChatMessage } }
+  | { type: 'chat:read'; data: { conversation_id: string; reader_id: string; read_at: string } }
+  | { type: 'chat:typing'; data: { conversation_id: string; user_id: string; user_name: string; is_typing: boolean } }
+  | { type: 'chat:presence'; data: { user_id: string; online: boolean; last_seen?: string } };
 
 export const fetchWebChatConversations = async (): Promise<WebChatConversation[]> => {
   const response = await authFetch(`${API_BASE_URL}/chat/conversations?type=DIRECT`);
@@ -791,8 +956,17 @@ export const fetchWebChatConversations = async (): Promise<WebChatConversation[]
   return (result.data || []) as WebChatConversation[];
 };
 
-export const fetchWebChatContacts = async (): Promise<WebChatParticipant[]> => {
-  const response = await authFetch(`${API_BASE_URL}/chat/contacts`);
+export const fetchWebChatContacts = async (
+  search?: string,
+  role?: string
+): Promise<WebChatParticipant[]> => {
+  const params = new URLSearchParams();
+  const trimmedSearch = (search || '').trim();
+  const trimmedRole = (role || '').trim().toLowerCase();
+  if (trimmedSearch) params.set('search', trimmedSearch);
+  if (trimmedRole && trimmedRole !== 'all') params.set('role', trimmedRole);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const response = await authFetch(`${API_BASE_URL}/chat/contacts${qs}`);
   if (!response.ok) {
     throw new Error(`Gagal memuat kontak DM (${response.status})`);
   }
@@ -818,13 +992,155 @@ export const openWebDirectConversation = async (payload: {
   return result.data as WebChatConversation;
 };
 
-export const fetchWebChatMessages = async (conversationId: string): Promise<WebChatMessage[]> => {
+export const fetchWebChatMessagesWithMeta = async (
+  conversationId: string
+): Promise<WebChatMessagesWithMeta> => {
   const response = await authFetch(`${API_BASE_URL}/chat/conversations/${conversationId}/messages`);
   if (!response.ok) {
     throw new Error(`Gagal memuat riwayat pesan (${response.status})`);
   }
   const result = await response.json();
-  return (result.data || []) as WebChatMessage[];
+  return {
+    messages: (result.data || []) as WebChatMessage[],
+    other_last_read_at: (result.other_last_read_at as string | null) ?? null,
+    other_online: Boolean(result.other_online),
+  };
+};
+
+export const fetchWebChatMessages = async (conversationId: string): Promise<WebChatMessage[]> => {
+  const res = await fetchWebChatMessagesWithMeta(conversationId);
+  return res.messages;
+};
+
+export const markWebChatRead = async (conversationId: string): Promise<void> => {
+  await authFetch(`${API_BASE_URL}/chat/conversations/${conversationId}/read`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  }).catch(() => {});
+};
+
+export const sendWebChatTyping = async (
+  conversationId: string,
+  isTyping: boolean
+): Promise<void> => {
+  await authFetch(`${API_BASE_URL}/chat/conversations/${conversationId}/typing`, {
+    method: 'POST',
+    body: JSON.stringify({ is_typing: isTyping }),
+  }).catch(() => {});
+};
+
+export const subscribeWebChatStream = ({
+  onEvent,
+  onConnectionChange,
+}: {
+  onEvent: (event: WebChatRealtimeEvent) => void;
+  onConnectionChange?: (status: 'connecting' | 'connected' | 'reconnecting') => void;
+}): (() => void) => {
+  let stopped = false;
+  let controller: AbortController | null = null;
+  let reconnectTimer: number | null = null;
+  let attempt = 0;
+
+  const scheduleReconnect = () => {
+    if (stopped) return;
+    onConnectionChange?.('reconnecting');
+    const delays = [1000, 2000, 5000, 10000];
+    const delay = delays[Math.min(attempt, delays.length - 1)];
+    attempt += 1;
+    reconnectTimer = window.setTimeout(() => {
+      void connect();
+    }, delay);
+  };
+
+  const connect = async () => {
+    if (stopped) return;
+    const token = getAuthToken();
+    if (!token) return;
+
+    onConnectionChange?.(attempt === 0 ? 'connecting' : 'reconnecting');
+    controller = new AbortController();
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/chat/stream`, {
+        method: 'GET',
+        headers: createApiHeaders(
+          {
+            Accept: 'text/event-stream',
+            'Cache-Control': 'no-cache',
+          },
+          { includeAuth: true, isFormData: true }
+        ),
+        signal: controller.signal,
+      });
+
+      if (!response.ok || !response.body) {
+        if (response.status === 401 || response.status === 403) {
+          return;
+        }
+        scheduleReconnect();
+        return;
+      }
+
+      attempt = 0;
+      onConnectionChange?.('connected');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (!stopped) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let idx: number;
+        while ((idx = buffer.indexOf('\n\n')) !== -1) {
+          const rawBlock = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+
+          const normalized = rawBlock.replace(/\r/g, '');
+          let eventName = 'message';
+          const dataLines: string[] = [];
+
+          for (const line of normalized.split('\n')) {
+            if (!line || line.startsWith(':')) continue;
+            if (line.startsWith('event:')) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith('data:')) {
+              dataLines.push(line.slice(5).trimStart());
+            }
+          }
+
+          if (dataLines.length > 0) {
+            try {
+              const parsed = JSON.parse(dataLines.join('\n'));
+              onEvent({ type: eventName, data: parsed } as WebChatRealtimeEvent);
+            } catch {
+              // Ignore malformed JSON frames
+            }
+          }
+        }
+      }
+
+      if (!stopped) {
+        scheduleReconnect();
+      }
+    } catch {
+      if (!stopped) {
+        scheduleReconnect();
+      }
+    }
+  };
+
+  void connect();
+
+  return () => {
+    stopped = true;
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+    }
+    controller?.abort();
+  };
 };
 
 export const sendWebChatMessage = async (
@@ -841,4 +1157,441 @@ export const sendWebChatMessage = async (
   }
   const result = await response.json();
   return result.data as WebChatMessage;
+};
+
+// ============================================================================
+// SUPER ADMIN GOVERNANCE (6TH ROLE)
+// ============================================================================
+export interface SuperAdminRoleCount {
+  role: string;
+  total: number;
+  active_count: number;
+}
+
+export interface SuperAdminStoreTierCount {
+  admin_tier: 'B2B_OFFTAKER' | 'RETAIL_MERCHANT' | string;
+  status: string;
+  total: number;
+}
+
+export interface PlatformFeeLedgerEntry {
+  id: string;
+  ref_type?: string;
+  order_or_bid_id?: string;
+  reference_type?: string;
+  reference_id?: string;
+  cancelled_by_role: string;
+  cancelled_by_user_id: string;
+  actor_name?: string;
+  actor_email?: string;
+  gross_amount: number | string;
+  fee_percent?: number | string;
+  fee_charged: number | string;
+  refunded_amount: number | string;
+  reason?: string | null;
+  created_at: string;
+}
+
+export interface SuperAdminOverviewResponse {
+  users_by_role: SuperAdminRoleCount[];
+  stores_by_tier_and_status: SuperAdminStoreTierCount[];
+  fee_ledger_summary: {
+    total_cancellations: number;
+    total_cancelled_gross: number;
+    total_fee_collected: number;
+    total_refunded_to_users: number;
+  };
+  recent_fee_ledger: PlatformFeeLedgerEntry[];
+  mvp_9_health: {
+    compliance_score: string;
+    compression?: Record<string, unknown>;
+    rate_limiter?: Record<string, unknown>;
+    job_queue?: Record<string, unknown>;
+    notifications?: Record<string, unknown>;
+  };
+}
+
+export interface AuthorityAccountRecord {
+  id: string;
+  email: string;
+  full_name: string;
+  role: 'dinas' | 'penyuluh' | string;
+  role_id: number;
+  is_verified: boolean;
+  is_active: boolean;
+  created_at?: string;
+  nip?: string | null;
+  bpp_unit?: string | null;
+  village_id?: number | null;
+  village_name?: string;
+  district_id?: number | null;
+  district_name?: string;
+}
+
+export interface SuperAdminStoreRecord {
+  id: string;
+  user_id: string;
+  nama_toko: string;
+  admin_tier: 'B2B_OFFTAKER' | 'RETAIL_MERCHANT' | string;
+  kapasitas_gudang_kg?: number | string | null;
+  auto_kyc_passed: boolean;
+  status: 'PENDING_PPL' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'DRAFT_FROZEN' | string;
+  is_store_open: boolean;
+  owner_name?: string;
+  owner_email?: string;
+  owner_is_active?: number | boolean;
+  resolved_village_name?: string;
+  village_name?: string;
+  ktp_number?: string | null;
+  nib_or_siup?: string | null;
+  rejection_reason?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export const fetchSuperAdminOverview = async (): Promise<SuperAdminOverviewResponse> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/overview`);
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memuat ringkasan Super Admin (${response.status})`);
+  }
+  const result = await response.json();
+  return result.data as SuperAdminOverviewResponse;
+};
+
+export const fetchSuperAdminAuthorities = async (): Promise<AuthorityAccountRecord[]> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/authorities`);
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memuat akun otoritas (${response.status})`);
+  }
+  const result = await response.json();
+  return (result.data || []) as AuthorityAccountRecord[];
+};
+
+export const provisionAuthorityAccount = async (payload: {
+  full_name: string;
+  email: string;
+  password: string;
+  role: 'dinas' | 'penyuluh';
+  village_id?: number;
+  bpp_unit?: string;
+  nip?: string;
+  phone?: string;
+}): Promise<AuthorityAccountRecord> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/provision-authority`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal menerbitkan akun otoritas (${response.status})`);
+  }
+  return result.data as AuthorityAccountRecord;
+};
+
+export const toggleAuthorityStatus = async (
+  id: string,
+  isActive: boolean
+): Promise<{ id: string; is_active: boolean }> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/authorities/${id}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ is_active: isActive }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal mengubah status otoritas (${response.status})`);
+  }
+  return result.data as { id: string; is_active: boolean };
+};
+
+export const fetchSuperAdminStores = async (filters?: {
+  admin_tier?: string;
+  status?: string;
+}): Promise<SuperAdminStoreRecord[]> => {
+  const params = new URLSearchParams();
+  if (filters?.admin_tier) params.set('admin_tier', filters.admin_tier);
+  if (filters?.status) params.set('status', filters.status);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const response = await authFetch(`${API_BASE_URL}/superadmin/stores${qs}`);
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memuat daftar toko (${response.status})`);
+  }
+  const result = await response.json();
+  return (result.data || []) as SuperAdminStoreRecord[];
+};
+
+export const updateSuperAdminStoreStatus = async (
+  id: string,
+  action: 'APPROVE' | 'SUSPEND' | 'REACTIVATE' | 'REJECT',
+  reason?: string
+): Promise<SuperAdminStoreRecord> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/stores/${id}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ action, reason }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal memperbarui status toko (${response.status})`);
+  }
+  return result.data as SuperAdminStoreRecord;
+};
+
+export interface SumenepVillageOption {
+  id: number;
+  name: string;
+  district_id?: number;
+  district_name?: string;
+  postal_code?: string;
+}
+
+export const fetchSumenepVillages = async (): Promise<SumenepVillageOption[]> => {
+  const response = await authFetch(`${API_BASE_URL}/store/villages`);
+  if (!response.ok) {
+    return [];
+  }
+  const result = await response.json().catch(() => ({}));
+  return (result.villages || []) as SumenepVillageOption[];
+};
+
+export const fetchPlatformFeeLedger = async (): Promise<{
+  summary: { count: number; total_fees: number; total_refunded: number };
+  data: PlatformFeeLedgerEntry[];
+}> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/fee-ledger`);
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memuat Platform Fee Ledger (${response.status})`);
+  }
+  const result = await response.json();
+  return {
+    summary: result.summary || { count: 0, total_fees: 0, total_refunded: 0 },
+    data: (result.data || []) as PlatformFeeLedgerEntry[],
+  };
+};
+
+// ============================================================================
+// SUPER ADMIN SYSTEM & AI SETTINGS (ENCRYPTED SECRET MANAGEMENT)
+// ============================================================================
+export interface AiProviderOption {
+  id: string;
+  label: string;
+  default_base_url: string;
+  default_model: string;
+}
+
+export interface PublicSystemConfig {
+  ai_rag_enabled: boolean;
+  ai_provider?: string;
+  ai_model: string;
+  public_registration_enabled: boolean;
+  retail_auto_approve_enabled: boolean;
+  google_oauth_client_id: string;
+  portal_announcement_active: boolean;
+  portal_announcement: string;
+}
+
+export interface SuperAdminSystemSettings {
+  ai_key_configured: boolean;
+  ai_key_source: 'database' | 'env' | 'none';
+  ai_key_masked: string | null;
+  ai_key_updated_at: string | null;
+  ai_key_updated_by: string | null;
+  ai_rag_enabled: boolean;
+  ai_provider: string;
+  ai_base_url: string;
+  ai_model: string;
+  ai_providers?: AiProviderOption[];
+  allowed_ai_models: string[];
+  public_registration_enabled: boolean;
+  retail_auto_approve_enabled: boolean;
+  google_oauth_client_id: string;
+  google_oauth_effective_source: 'database' | 'env' | 'none';
+  portal_announcement_active: boolean;
+  portal_announcement: string;
+  security_status: {
+    gateway_api_key_enforced: boolean;
+    gateway_key_algorithm: string;
+    secret_encryption: string;
+    rbac_scope: string;
+  };
+}
+
+export interface UpdateSystemSettingsPayload {
+  gemini_api_key?: string;
+  clear_gemini_key?: boolean;
+  ai_rag_enabled?: boolean;
+  ai_provider?: string;
+  ai_base_url?: string;
+  ai_model?: string;
+  public_registration_enabled?: boolean;
+  retail_auto_approve_enabled?: boolean;
+  google_oauth_client_id?: string;
+  portal_announcement_active?: boolean;
+  portal_announcement?: string;
+}
+
+export interface AiConnectionTestResult {
+  connected: boolean;
+  provider?: string;
+  model: string;
+  latency_ms: number;
+  status_code: number;
+  message: string;
+}
+
+export interface DiscoveredAiModel {
+  id: string;
+  display_name: string;
+  description?: string;
+  input_token_limit?: number | null;
+  output_token_limit?: number | null;
+  recommended?: boolean;
+}
+
+export interface DiscoverAiModelsResult {
+  connected: boolean;
+  provider: string;
+  models: DiscoveredAiModel[];
+  total: number;
+  recommended_model: string | null;
+  latency_ms: number;
+  status_code: number;
+  message: string;
+}
+
+export interface ServerMetricsSnapshot {
+  timestamp: string;
+  host: {
+    hostname: string;
+    platform: string;
+    os_release: string;
+    arch: string;
+    cpu_model: string;
+    cpu_cores: number;
+    cpu_speed_mhz: number;
+    node_version: string;
+    system_uptime_sec: number;
+    process_uptime_sec: number;
+  };
+  cpu: {
+    usage_percent: number;
+    wmi_percent: number | null;
+    cores: number;
+  };
+  memory: {
+    total_gb: number;
+    used_gb: number;
+    free_gb: number;
+    usage_percent: number;
+    node_rss_mb: number;
+    node_heap_used_mb: number;
+    node_heap_total_mb: number;
+  };
+  thermal: {
+    available: boolean;
+    celsius: number | null;
+    max_celsius: number | null;
+    zones: Array<{ name: string; celsius: number }>;
+    source: string;
+    status: 'normal' | 'warm' | 'critical' | 'unavailable';
+    note?: string | null;
+  };
+  disks: Array<{
+    mount: string;
+    total_gb: number;
+    used_gb: number;
+    free_gb: number;
+    usage_percent: number;
+  }>;
+  battery: {
+    present: boolean;
+    charge_percent: number | null;
+    charging: boolean;
+  };
+  services: {
+    mysql: { status: string; latency_ms: number | null };
+    redis: { status: string };
+  };
+  history: Array<{
+    timestamp: string;
+    cpu_percent: number;
+    ram_percent: number;
+    temp_c: number | null;
+  }>;
+}
+
+export const fetchPublicSystemConfig = async (): Promise<PublicSystemConfig> => {
+  const response = await authFetch(`${API_BASE_URL}/system/public-config`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal memuat konfigurasi publik (${response.status})`);
+  }
+  return result.data as PublicSystemConfig;
+};
+
+export const fetchSuperAdminSettings = async (): Promise<SuperAdminSystemSettings> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/settings`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal memuat pengaturan sistem (${response.status})`);
+  }
+  return result.data as SuperAdminSystemSettings;
+};
+
+export const updateSuperAdminSettings = async (
+  payload: UpdateSystemSettingsPayload
+): Promise<SuperAdminSystemSettings> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/settings`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal menyimpan pengaturan sistem (${response.status})`);
+  }
+  return result.data as SuperAdminSystemSettings;
+};
+
+export const discoverSuperAdminAiModels = async (payload?: {
+  gemini_api_key?: string;
+  ai_provider?: string;
+  ai_base_url?: string;
+}): Promise<DiscoverAiModelsResult> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/settings/discover-models`, {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal mendeteksi model AI (${response.status})`);
+  }
+  return result.data as DiscoverAiModelsResult;
+};
+
+export const testSuperAdminAiConnection = async (payload?: {
+  gemini_api_key?: string;
+  ai_provider?: string;
+  ai_base_url?: string;
+  ai_model?: string;
+}): Promise<AiConnectionTestResult> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/settings/test-ai`, {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal menguji koneksi AI (${response.status})`);
+  }
+  return result.data as AiConnectionTestResult;
+};
+
+export const fetchSuperAdminServerMetrics = async (): Promise<ServerMetricsSnapshot> => {
+  const response = await authFetch(`${API_BASE_URL}/superadmin/server-metrics`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || `Gagal memuat telemetri server (${response.status})`);
+  }
+  return result.data as ServerMetricsSnapshot;
 };

@@ -8,6 +8,7 @@ import '../../core/services/api_service.dart';
 import '../../core/services/region_service.dart';
 import '../../core/services/user_session.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/lapaktani_ui.dart';
 import '../navigation/role_based_app_shell.dart';
 import 'auth_repository.dart';
 
@@ -51,16 +52,15 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
   final _storeNameCtrl = TextEditingController(
     text: 'Toko Tani Berkah Sumenep',
   );
-  final _minWholesaleCtrl = TextEditingController(text: '30');
+  final _minWholesaleCtrl = TextEditingController(text: '10');
   final _bannerCtrl = TextEditingController(
-    text: 'Promo Panen Segar Hemat s/d 15% & Harga Partai B2B',
+    text: 'Promo Panen Segar Hemat s/d 15%',
   );
   final _docCtrl = TextEditingController(
-    text: 'uploads/docs/sk_pengelola_toko_desa.pdf',
+    text: 'uploads/docs/catatan_usaha_penjual.pdf',
   );
 
-  String _selectedType = 'POKTAN';
-  String? _existingStatus;
+  String _selectedType = 'WARUNG_SEMBAKO';
 
   // Backend quota-enabled villages list from GET /store/my-application or /store/villages
   List<Map<String, dynamic>> _backendQuotaVillages = [];
@@ -182,7 +182,6 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
           }
           final app = data['application'];
           if (app is Map) {
-            _existingStatus = app['status']?.toString();
             if (app['nama_toko'] != null) {
               _storeNameCtrl.text = app['nama_toko'].toString();
             }
@@ -413,7 +412,7 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
     }
   }
 
-  Future<void> _submitApplication({required bool freezeAsBuyer}) async {
+  Future<void> _submitApplication() async {
     if (_storeNameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -434,7 +433,6 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    bool registeredJustNow = false;
     try {
       // Auto-register / login unauthenticated applicants before submitting /store/apply
       var token = await _apiService.getToken();
@@ -496,7 +494,6 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
           await _apiService.saveUser(userMap);
           UserSession().setUser(User.fromJson(userMap));
         }
-        registeredJustNow = true;
         _hasExistingToken = true;
       }
 
@@ -527,13 +524,22 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
         'alamat_lengkap': _addressCtrl.text.trim(),
         'dokumen_syarat_url': _docCtrl.text.trim(),
         'default_min_wholesale_kg':
-            int.tryParse(_minWholesaleCtrl.text.trim()) ?? 30,
+            int.tryParse(_minWholesaleCtrl.text.trim()) ?? 10,
         'store_discount_banner': _bannerCtrl.text.trim(),
-        'mode': freezeAsBuyer ? 'FREEZE_AS_BUYER' : 'SUBMIT_TO_PPL',
       });
 
+      final upgradedToken = res['token']?.toString();
+      if (upgradedToken != null && upgradedToken.isNotEmpty) {
+        await _apiService.saveToken(upgradedToken);
+      }
+      if (res['user'] is Map) {
+        final upUserMap = Map<String, dynamic>.from(res['user'] as Map);
+        await _apiService.saveUser(upUserMap);
+        UserSession().setUser(User.fromJson(upUserMap));
+      }
+
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('frozen_store_draft', freezeAsBuyer);
+      await prefs.setBool('frozen_store_draft', false);
       await prefs.setString('frozen_store_name', _storeNameCtrl.text.trim());
 
       if (!mounted) return;
@@ -541,54 +547,25 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
         SnackBar(
           content: Text(
             res['message']?.toString() ??
-                (freezeAsBuyer
-                    ? 'Pengajuan dibekukan. Anda dapat belanja sebagai Pembeli!'
-                    : 'Pengajuan dikirim ke Penyuluh Desa untuk verifikasi!'),
+                'Toko Penjual Retail langsung aktif! Anda dapat mulai berjualan sekarang.',
           ),
-          backgroundColor:
-              freezeAsBuyer ? AppColors.warning : AppColors.primary,
+          backgroundColor: AppColors.primary,
         ),
       );
 
-      if (freezeAsBuyer || registeredJustNow) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const RoleBasedAppShell()),
-          (route) => false,
-        );
-      } else {
-        Navigator.pop(context, true);
-      }
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const RoleBasedAppShell()),
+        (route) => false,
+      );
     } catch (e) {
       if (!mounted) return;
       final errMsg = e.toString().replaceFirst('Exception: ', '');
-      if (errMsg.toLowerCase().contains('kuota toko')) {
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(
-              'Kuota Toko Desa Penuh',
-              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
-            ),
-            content: Text(
-              errMsg,
-              style: GoogleFonts.plusJakartaSans(fontSize: 13),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Pilih Desa Lain'),
-              ),
-            ],
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errMsg),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errMsg),
+          backgroundColor: AppColors.error,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -597,32 +574,10 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Pendaftaran Toko Desa (2 Tahap)',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              _existingStatus == 'DRAFT_FROZEN'
-                  ? 'Melanjutkan Pengajuan Dibekukan (Draft)'
-                  : 'Pengajuan Admin Toko / Koperasi / Pengepul',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: const LapakTaniAppBar(
+        title: 'Aktivasi Toko Penjual Retail',
+        subtitle: 'Buka Lapak Instan Tanpa Kuota Desa',
       ),
       body: _isLoading
           ? const Center(
@@ -675,23 +630,10 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
   }
 
   Widget _buildStepOne() {
-    final matchedQuota = _matchedBackendVillage;
-    final bool isQuotaFull = matchedQuota?['is_quota_full'] == true;
-    final bool quotaEnabled =
-        matchedQuota?['is_store_quota_enabled'] == true ||
-            matchedQuota?['is_store_quota_enabled'] == 1;
-    final approvedCnt = matchedQuota?['approved_stores_count'] ?? 0;
-    final maxQuota = matchedQuota?['max_stores_quota'] ?? 5;
     final villageDisplay =
         _selectedVillage?.displayName ?? 'Desa Terpilih';
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outline),
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -701,6 +643,36 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.surfaceSoftBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Penjual Retail — Aktif Instan',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Langsung aktif jualan eceran tanpa batas kuota desa. Anda dapat mengajukan upgrade ke Penjual B2B di menu Etalase Toko.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ),
           if (!_hasExistingToken) ...[
@@ -902,43 +874,31 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Live Store Quota Badge rendered outside dropdown to avoid overflow
+          // Instant Retail Seller Info Pill (Tanpa Kuota Desa)
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: isQuotaFull ? AppColors.errorSoft : AppColors.surfaceSoft,
+              color: AppColors.surfaceSoft,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isQuotaFull
-                    ? AppColors.errorBorder
-                    : AppColors.surfaceSoftBorder,
+                color: AppColors.surfaceSoftBorder,
               ),
             ),
             child: Row(
               children: [
-                Icon(
-                  isQuotaFull
-                      ? LucideIcons.alertTriangle
-                      : LucideIcons.checkCircle2,
+                const Icon(
+                  LucideIcons.checkCircle2,
                   size: 16,
-                  color: isQuotaFull ? AppColors.error : AppColors.primary,
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    matchedQuota == null
-                        ? 'Desa $villageDisplay (Kec. ${_selectedDistrict?.displayName ?? '-'}) terbuka untuk pengajuan toko desa.'
-                        : quotaEnabled
-                            ? (isQuotaFull
-                                ? 'Kuota toko Desa $villageDisplay penuh ($approvedCnt/$maxQuota). Pilih desa lain atau tangguhkan.'
-                                : 'Kuota toko Desa $villageDisplay: $approvedCnt/$maxQuota terpakai (Tersedia).')
-                            : 'Desa $villageDisplay membuka pendaftaran toko tanpa batas kuota.',
+                    'Penjual Retail langsung aktif di Desa $villageDisplay tanpa batas kuota desa. Upgrade Penjual B2B dapat diajukan setelah toko aktif.',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: isQuotaFull
-                          ? AppColors.error
-                          : AppColors.primaryDark,
+                      color: AppColors.primaryDark,
                     ),
                   ),
                 ),
@@ -997,13 +957,7 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
   }
 
   Widget _buildStepTwo() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outline),
-      ),
+    return LapakTaniCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1026,12 +980,23 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             isExpanded: true,
-            initialValue: _selectedType,
+            initialValue: const {
+              'WARUNG_SEMBAKO',
+              'POKTAN',
+              'KOPERASI',
+              'PENGEPUL_DESA',
+            }.contains(_selectedType)
+                ? _selectedType
+                : 'WARUNG_SEMBAKO',
             decoration: const InputDecoration(
               labelText: 'Tipe Pengelola Toko',
               border: OutlineInputBorder(),
             ),
             items: const [
+              DropdownMenuItem(
+                value: 'WARUNG_SEMBAKO',
+                child: Text('Warung / Toko Retail Sembako'),
+              ),
               DropdownMenuItem(value: 'POKTAN', child: Text('Unit Usaha Poktan')),
               DropdownMenuItem(value: 'KOPERASI', child: Text('Koperasi Tani')),
               DropdownMenuItem(
@@ -1064,7 +1029,7 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
           TextField(
             controller: _docCtrl,
             decoration: const InputDecoration(
-              labelText: 'Berkas Syarat (SK Poktan / Surat Izin Usaha)',
+              labelText: 'Berkas Opsional (Surat Usaha / Catatan Toko)',
               border: OutlineInputBorder(),
             ),
           ),
@@ -1073,12 +1038,10 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
             width: double.infinity,
             height: 48,
             child: ElevatedButton.icon(
-              onPressed: _isSubmitting
-                  ? null
-                  : () => _submitApplication(freezeAsBuyer: false),
+              onPressed: _isSubmitting ? null : _submitApplication,
               icon: const Icon(LucideIcons.checkCircle, size: 18),
               label: Text(
-                'Ajukan Pembukaan Toko ke Penyuluh',
+                'Aktifkan Toko Penjual Retail Instan',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -1087,33 +1050,6 @@ class _StoreRegistrationScreenState extends State<StoreRegistrationScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _isSubmitting
-                  ? null
-                  : () => _submitApplication(freezeAsBuyer: true),
-              icon: const Icon(LucideIcons.pauseCircle, size: 17),
-              label: Text(
-                'Tangguhkan & Lanjut sebagai Pembeli (Status Pengajuan Dibekukan)',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.warning,
-                side: const BorderSide(color: AppColors.accent),
-                backgroundColor: AppColors.warningSoft,
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

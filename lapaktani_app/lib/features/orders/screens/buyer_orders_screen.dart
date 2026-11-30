@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/lapaktani_ui.dart';
 import '../../chat/screens/chat_room_screen.dart';
 import '../../chat/services/chat_service.dart';
 import '../models/order_model.dart';
@@ -146,7 +148,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE2E8F0),
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -155,28 +157,23 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Rincian Pesanan Panen',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF121C2A),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8F8EC),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                      Expanded(
                         child: Text(
-                          order.status.label,
+                          'Rincian Pesanan Panen',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                            color: AppColors.neutral,
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      LapakTaniStatusPill(
+                        label: order.status.label,
+                        backgroundColor: AppColors.primaryTint,
+                        textColor: AppColors.primary,
                       ),
                     ],
                   ),
@@ -184,9 +181,9 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8F9FF),
+                      color: AppColors.surfaceCanvas,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Column(
                       children: [
@@ -208,7 +205,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF121C2A),
+                      color: AppColors.neutral,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -221,7 +218,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
+                              color: AppColors.surfaceCanvas,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             clipBehavior: Clip.antiAlias,
@@ -240,7 +237,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                                 ),
                                 Text(
                                   '${item.qty} ${item.unit} • ${item.grade ?? 'Grade Standar'}',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B)),
+                                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.neutralMuted),
                                 ),
                               ],
                             ),
@@ -254,7 +251,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                     );
                   }),
                   const SizedBox(height: 16),
-                  const Divider(color: Color(0xFFE2E8F0)),
+                  const Divider(color: AppColors.border),
                   const SizedBox(height: 10),
                   _buildSheetRow('Subtotal Produk', 'Rp ${order.totalPrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}'),
                   const SizedBox(height: 6),
@@ -265,11 +262,11 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                     children: [
                       Text(
                         'Total Pembayaran',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF121C2A)),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.neutral),
                       ),
                       Text(
                         'Rp ${(order.totalPrice + order.shippingFee).toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: const Color(0xFF006E04)),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primary),
                       ),
                     ],
                   ),
@@ -305,17 +302,135 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
     );
   }
 
+  Future<void> _showCancelRefundDialog(OrderModel order) async {
+    final reasonCtrl = TextEditingController(
+      text: 'Perubahan jadwal pengadaan pembeli',
+    );
+    final double gross = (order.totalPrice + order.shippingFee).toDouble();
+    final double rawPct = (gross * 0.02).roundToDouble();
+    final double feePreview = gross <= 0
+        ? 0
+        : rawPct.clamp(10000.0, 50000.0).clamp(0.0, gross);
+    final double refundPreview = (gross - feePreview).clamp(0.0, gross);
+    bool submitting = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text(
+            'Batalkan Pesanan (Refund Hybrid 2%)',
+            style: GoogleFonts.plusJakartaSans(
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pembatalan sepihak oleh pembeli dikenakan biaya layanan 2% (Min. Rp 10.000, Maks. Rp 50.000):',
+                style: GoogleFonts.plusJakartaSans(fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '• Nilai Pesanan: Rp ${gross.toStringAsFixed(0)}\n'
+                '• Potongan Fee Platform: Rp ${feePreview.toStringAsFixed(0)}\n'
+                '• Estimasi Dana Kembali: Rp ${refundPreview.toStringAsFixed(0)}',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Alasan Pembatalan',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.pop(ctx),
+              child: const Text('Kembali'),
+            ),
+            ElevatedButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      setDlgState(() => submitting = true);
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        final res = await ApiService().cancelOrderWithRefund(
+                          order.id,
+                          cancelledBy: 'BUYER',
+                          reason: reasonCtrl.text.trim(),
+                        );
+                        await _orderService.updateOrderStatus(
+                          order.id,
+                          OrderStatus.cancelled,
+                          checkpointTitle: 'Dibatalkan Pembeli (Refund Hybrid 2%)',
+                          checkpointDesc:
+                              res['message']?.toString() ?? 'Dana dikembalikan sesuai kebijakan Hybrid 2%.',
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              res['message']?.toString() ??
+                                  'Pesanan dibatalkan & refund tercatat.',
+                            ),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                      } catch (e) {
+                        setDlgState(() => submitting = false);
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e.toString().replaceFirst('Exception: ', ''),
+                            ),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(submitting ? 'Memproses...' : 'Konfirmasi Batalkan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSheetRow(String label, String value) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: const Color(0xFF64748B)),
+          style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.neutralMuted),
         ),
-        Text(
-          value,
-          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF121C2A)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.neutral),
+          ),
         ),
       ],
     );
@@ -331,7 +446,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
             controller: _tabController,
             isScrollable: true,
             labelColor: AppColors.primary,
-            unselectedLabelColor: const Color(0xFF64748B),
+            unselectedLabelColor: AppColors.neutralMuted,
             indicatorColor: AppColors.primary,
             indicatorWeight: 2.5,
             tabAlignment: TabAlignment.start,
@@ -377,40 +492,22 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
 
     if (widget.isTabEmbedded) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF8F9FF),
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0.5,
+        backgroundColor: AppColors.surfaceCanvas,
+        appBar: const LapakTaniAppBar(
+          title: 'Riwayat Pesanan Panen',
           automaticallyImplyLeading: false,
-          title: Text(
-            'Riwayat Pesanan Panen',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF121C2A),
-            ),
-          ),
         ),
         body: bodyContent,
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FF),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0.5,
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: LapakTaniAppBar(
+        title: 'Riwayat Pesanan Panen',
         leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft, color: Color(0xFF121C2A), size: 22),
+          icon: const Icon(LucideIcons.arrowLeft, color: AppColors.neutral, size: 22),
           onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Riwayat Pesanan Panen',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF121C2A),
-          ),
         ),
       ),
       body: bodyContent,
@@ -418,42 +515,10 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
   }
 
   Widget _buildEmptyState(String tabName) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(
-                color: Color(0xFFF1F5F9),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.receipt, size: 28, color: Color(0xFF94A3B8)),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Belum Ada Pesanan',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF121C2A),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tidak ada transaksi panen pada status "$tabName".',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                color: const Color(0xFF64748B),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return LapakTaniEmptyState(
+      icon: LucideIcons.receipt,
+      title: 'Belum Ada Pesanan',
+      subtitle: 'Tidak ada transaksi panen pada status "$tabName".',
     );
   }
 
@@ -465,80 +530,66 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
     Color badgeTextColor;
     switch (order.status) {
       case OrderStatus.pendingPayment:
-        badgeBg = const Color(0xFFFEF3C7);
-        badgeTextColor = const Color(0xFF92400E);
+        badgeBg = AppColors.tertiaryTint;
+        badgeTextColor = AppColors.tertiaryText;
         break;
       case OrderStatus.needHarvest:
-        badgeBg = const Color(0xFFE8F8EC);
-        badgeTextColor = const Color(0xFF006E04);
+        badgeBg = AppColors.primaryTint;
+        badgeTextColor = AppColors.primary;
         break;
       case OrderStatus.readyToShip:
-        badgeBg = const Color(0xFFE0E7FF);
-        badgeTextColor = const Color(0xFF3730A3);
+        badgeBg = AppColors.secondaryTint;
+        badgeTextColor = AppColors.secondaryDark;
         break;
       case OrderStatus.inTransit:
-        badgeBg = const Color(0xFFEFF6FF);
-        badgeTextColor = const Color(0xFF1E40AF);
+        badgeBg = AppColors.secondaryTint;
+        badgeTextColor = AppColors.secondaryDark;
         break;
       case OrderStatus.delivered:
       case OrderStatus.completed:
-        badgeBg = const Color(0xFFDCFCE7);
-        badgeTextColor = const Color(0xFF166534);
+        badgeBg = AppColors.primaryTint;
+        badgeTextColor = AppColors.primary;
         break;
       case OrderStatus.cancelled:
-        badgeBg = const Color(0xFFFEE2E2);
-        badgeTextColor = const Color(0xFF991B1B);
+        badgeBg = AppColors.errorTint;
+        badgeTextColor = AppColors.error;
         break;
     }
 
-    return Container(
+    return LapakTaniCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(LucideIcons.store, size: 14, color: Color(0xFF006E04)),
-                  const SizedBox(width: 6),
-                  Text(
-                    order.sellerName,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF121C2A),
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.store, size: 14, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        order.sellerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.neutral,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  order.status.label,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: badgeTextColor,
-                  ),
-                ),
+              const SizedBox(width: 8),
+              LapakTaniStatusPill(
+                label: order.status.label,
+                backgroundColor: badgeBg,
+                textColor: badgeTextColor,
+                fontSize: 10,
               ),
             ],
           ),
@@ -547,7 +598,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
             '${order.id} • ${order.createdAt.day} Okt ${order.createdAt.year}',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 10.5,
-              color: const Color(0xFF94A3B8),
+              color: AppColors.neutralSubtle,
             ),
           ),
           const SizedBox(height: 10),
@@ -558,7 +609,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.surfaceCanvas,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -582,7 +633,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF121C2A),
+                          color: AppColors.neutral,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -590,7 +641,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                         '${firstItem.qty} ${firstItem.unit} ${order.items.length > 1 ? '(+${order.items.length - 1} produk lain)' : ''}',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
-                          color: const Color(0xFF64748B),
+                          color: AppColors.neutralMuted,
                         ),
                       ),
                       Text(
@@ -607,38 +658,41 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
               ],
             ),
           const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, color: AppColors.surfaceCanvas),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total Belanja ($totalQty barang)',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10.5,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                    ),
-                    Text(
-                      'Rp ${(order.totalPrice + order.shippingFee).toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF006E04),
-                      ),
-                    ),
-                  ],
+              Text(
+                'Total Belanja ($totalQty barang)',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  color: AppColors.neutralMuted,
                 ),
               ),
               const SizedBox(width: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
+              Flexible(
+                child: Text(
+                  'Rp ${(order.totalPrice + order.shippingFee).toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
                   OutlinedButton.icon(
                     onPressed: () => _openOrderChat(order),
                     icon: const Icon(
@@ -669,7 +723,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                   OutlinedButton(
                     onPressed: () => _showOrderDetailSheet(order),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      side: const BorderSide(color: AppColors.neutralBorder),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     ),
@@ -678,7 +732,7 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF334155),
+                        color: AppColors.neutral,
                       ),
                     ),
                   ),
@@ -706,9 +760,38 @@ class _BuyerOrdersScreenState extends State<BuyerOrdersScreen> with SingleTicker
                       );
                     },
                   ),
+                  if (order.status == OrderStatus.pendingPayment ||
+                      order.status == OrderStatus.needHarvest ||
+                      order.status == OrderStatus.readyToShip)
+                    OutlinedButton.icon(
+                      onPressed: () => _showCancelRefundDialog(order),
+                      icon: const Icon(
+                        LucideIcons.xCircle,
+                        size: 13,
+                        color: AppColors.error,
+                      ),
+                      label: Text(
+                        'Batalkan (Refund 2%)',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.error,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.errorBorder),
+                        backgroundColor: AppColors.errorSoft,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ],
           ),
         ],
       ),

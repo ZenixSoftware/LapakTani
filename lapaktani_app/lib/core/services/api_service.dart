@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:mime/mime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../features/auth/auth_repository.dart';
 import '../config/app_config.dart';
+import 'user_session.dart';
 
 class ApiService {
   static final ApiService _instance = ApiService._internal();
@@ -95,6 +97,49 @@ class ApiService {
       await prefs.remove(userKey);
       await prefs.remove('user');
     } catch (_) {}
+  }
+
+  /// Sync current user profile, role tier & B2B verification status from GET /auth/me.
+  /// Handles 401 and network errors gracefully without throwing on startup.
+  Future<User?> refreshCurrentUser() async {
+    try {
+      final existingToken = await getToken();
+      if (existingToken == null || existingToken.trim().isEmpty) {
+        return null;
+      }
+
+      final response = await _fetchGet('/auth/me');
+      if (response.statusCode == 401 ||
+          response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          response.body.isEmpty) {
+        return null;
+      }
+
+      final dynamic decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        return null;
+      }
+
+      final freshToken = decoded['token']?.toString();
+      if (freshToken != null && freshToken.trim().isNotEmpty) {
+        await saveToken(freshToken.trim());
+      }
+
+      final rawUser = decoded['user'] ?? decoded['data'];
+      if (rawUser is! Map) {
+        return null;
+      }
+
+      final userMap = Map<String, dynamic>.from(rawUser);
+      await saveUser(userMap);
+      final user = User.fromJson(userMap);
+      AuthRepository.setCurrentUser(user);
+      UserSession().setUser(user);
+      return user;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Map<String, String>> _buildHeaders({
@@ -976,7 +1021,17 @@ class ApiService {
     final response = await _post('/store/apply', payload);
     return _decodeResponseMap(
       response,
-      'Gagal mengirim pengajuan pembukaan toko',
+      'Gagal mengaktifkan toko Penjual',
+    );
+  }
+
+  Future<Map<String, dynamic>> requestB2BUpgrade(
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _post('/store/upgrade-b2b', payload);
+    return _decodeResponseMap(
+      response,
+      'Gagal mengajukan upgrade ke Penjual B2B',
     );
   }
 
@@ -1056,18 +1111,25 @@ class ApiService {
     return _decodeResponseMap(response, 'Gagal memuat antrean pembukaan toko');
   }
 
-  Future<Map<String, dynamic>> verifyStoreApplicationByPpl(
+  Future<Map<String, dynamic>> verifyB2BUpgradeByPpl(
     String id,
     String status, {
     String? reason,
   }) async {
-    final response = await _put('/penyuluh/store-applications/$id/verify', {
+    final response = await _put('/penyuluh/stores/$id/verify-b2b', {
       'status': status,
       if (reason != null && reason.trim().isNotEmpty)
         'rejection_reason': reason.trim(),
     });
-    return _decodeResponseMap(response, 'Gagal memverifikasi pengajuan toko');
+    return _decodeResponseMap(response, 'Gagal memverifikasi upgrade Penjual B2B');
   }
+
+  Future<Map<String, dynamic>> verifyStoreApplicationByPpl(
+    String id,
+    String status, {
+    String? reason,
+  }) =>
+      verifyB2BUpgradeByPpl(id, status, reason: reason);
 
   Future<Map<String, dynamic>> updateVillageStoreQuota(
     Map<String, dynamic> payload,
@@ -1125,6 +1187,112 @@ class ApiService {
   ) async {
     final response = await _post('/penyuluh/dispatch-decision', payload);
     return _decodeResponseMap(response, 'Gagal mengirim keputusan RAG');
+  }
+
+  // ============================================================================
+  // 2-TIER SUPPLY CHAIN, PRO-RATA DEFICIT, B2B OPEN BID & HYBRID REFUND
+  // ============================================================================
+
+  Future<Map<String, dynamic>> declareFarmerHarvested(
+    String reportId, {
+    required double realisasiPanenKg,
+    String? catatan,
+  }) async {
+    final response = await _post(
+      '/petani/harvest-reports/$reportId/declare-harvested',
+      {
+        'realisasi_panen_kg': realisasiPanenKg,
+        if (catatan != null && catatan.trim().isNotEmpty) 'catatan': catatan.trim(),
+      },
+    );
+    return _decodeResponseMap(response, 'Gagal mengumumkan realisasi panen');
+  }
+
+  Future<List<Map<String, dynamic>>> fetchB2BLots({
+    String? processingState,
+  }) async {
+    final qs = (processingState != null && processingState.isNotEmpty)
+        ? '?processing_state=$processingState'
+        : '';
+    final response = await _fetchGet('/b2b/lots$qs');
+    return _extractDataList(response);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchB2BLotBids() async {
+    final response = await _fetchGet('/b2b/bids');
+    return _extractDataList(response);
+  }
+
+  Future<Map<String, dynamic>> placeB2BLotBid(
+    String productId, {
+    required double bidQtyKg,
+    double? bidPricePerKg,
+    String fulfillmentMethod = 'DIANTAR_PENJUAL',
+    String? deliveryAddress,
+    bool payImmediately = false,
+  }) async {
+    final response = await _post('/b2b/lots/$productId/bid', {
+      'bid_qty_kg': bidQtyKg,
+      'bid_price_per_kg': ?bidPricePerKg,
+      'fulfillment_method': fulfillmentMethod,
+      if (deliveryAddress != null && deliveryAddress.trim().isNotEmpty)
+        'delivery_address': deliveryAddress.trim(),
+      'pay_immediately': payImmediately,
+    });
+    return _decodeResponseMap(response, 'Gagal mengajukan tawaran lot B2B');
+  }
+
+  Future<Map<String, dynamic>> updateB2BLotBidStatus(
+    String bidId,
+    String status,
+  ) async {
+    final response = await _put('/b2b/bids/$bidId/status', {'status': status});
+    return _decodeResponseMap(response, 'Gagal memperbarui status tawaran B2B');
+  }
+
+  Future<Map<String, dynamic>> convertProductRemainderToRetail(
+    String productId, {
+    double? retailPricePerKg,
+    int? discountPercent,
+  }) async {
+    final response = await _put('/products/$productId/convert-remainder-to-retail', {
+      'retail_price_per_kg': ?retailPricePerKg,
+      'discount_percent': ?discountPercent,
+    });
+    return _decodeResponseMap(
+      response,
+      'Gagal mengalihkan sisa stok B2B ke katalog retail',
+    );
+  }
+
+  Future<Map<String, dynamic>> cancelOrderWithRefund(
+    String orderId, {
+    String cancelledBy = 'BUYER',
+    String? reason,
+  }) async {
+    final response = await _post('/orders/$orderId/cancel-with-refund', {
+      'cancelled_by': cancelledBy,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    return _decodeResponseMap(
+      response,
+      'Gagal membatalkan pesanan & menghitung refund',
+    );
+  }
+
+  Future<Map<String, dynamic>> cancelB2BBidWithRefund(
+    String bidId, {
+    String cancelledBy = 'BUYER',
+    String? reason,
+  }) async {
+    final response = await _post('/b2b/bids/$bidId/cancel-with-refund', {
+      'cancelled_by': cancelledBy,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    return _decodeResponseMap(
+      response,
+      'Gagal membatalkan kontrak B2B',
+    );
   }
 }
 

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/lapaktani_ui.dart';
 import '../../auth/auth_repository.dart';
 import '../models/chat_models.dart';
 import '../services/chat_service.dart';
@@ -18,32 +20,220 @@ class ChatListScreen extends StatefulWidget {
   State<ChatListScreen> createState() => _ChatListScreenState();
 }
 
+class _RoleFilterOption {
+  final String role;
+  final String label;
+  final IconData icon;
+
+  const _RoleFilterOption(this.role, this.label, this.icon);
+}
+
 class _ChatListScreenState extends State<ChatListScreen> {
   final ChatService _chatService = ChatService();
+  final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
+
   bool _isLoading = true;
+  bool _isSearching = false;
+  String _searchQuery = '';
+  String _selectedRoleFilter = 'ALL';
   late String _activeFilter; // DIRECT | ORDER
   List<ChatConversationModel> _conversations = [];
   List<ChatParticipant> _contacts = [];
+  List<ChatParticipant> _searchResults = [];
+  final Map<String, bool> _typingConvs = {};
+  final Map<String, Timer> _typingTimers = {};
+  StreamSubscription<ChatRealtimeEvent>? _realtimeSub;
+  bool _isInRoom = false;
 
-  bool get _canAccessOrderChat {
-    final role = (AuthRepository().currentUser?.role ?? '').toLowerCase();
-    return role == 'pembeli' || role == 'admin';
+  String get _currentUserId => AuthRepository().currentUser?.id ?? '';
+
+  String get _currentUserRole =>
+      (AuthRepository().currentUser?.role ?? '').toLowerCase();
+
+  bool get _canAccessOrderChat =>
+      _currentUserRole == 'pembeli' || _currentUserRole == 'admin';
+
+  List<_RoleFilterOption> get _roleFilterOptions {
+    switch (_currentUserRole) {
+      case 'superadmin':
+        return const [
+          _RoleFilterOption('ALL', 'Semua', LucideIcons.messageSquare),
+          _RoleFilterOption('dinas', 'Dinas Pertanian', LucideIcons.landmark),
+          _RoleFilterOption('penyuluh', 'Penyuluh BPP', LucideIcons.stethoscope),
+          _RoleFilterOption('admin', 'Penjual', LucideIcons.store),
+          _RoleFilterOption('petani', 'Petani Desa', LucideIcons.user),
+        ];
+      case 'dinas':
+        return const [
+          _RoleFilterOption('ALL', 'Semua', LucideIcons.messageSquare),
+          _RoleFilterOption('penyuluh', 'Penyuluh BPP', LucideIcons.stethoscope),
+          _RoleFilterOption('superadmin', 'Super Admin', LucideIcons.shield),
+        ];
+      case 'penyuluh':
+        return const [
+          _RoleFilterOption('ALL', 'Semua', LucideIcons.messageSquare),
+          _RoleFilterOption('dinas', 'Dinas Pertanian', LucideIcons.landmark),
+          _RoleFilterOption('petani', 'Petani Desa', LucideIcons.user),
+          _RoleFilterOption('admin', 'Penjual', LucideIcons.store),
+        ];
+      case 'admin':
+        return const [
+          _RoleFilterOption('ALL', 'Semua', LucideIcons.messageSquare),
+          _RoleFilterOption('pembeli', 'Pembeli', LucideIcons.shoppingBag),
+          _RoleFilterOption('petani', 'Petani', LucideIcons.user),
+          _RoleFilterOption('penyuluh', 'Penyuluh BPP', LucideIcons.stethoscope),
+          _RoleFilterOption('dinas', 'Dinas Pertanian', LucideIcons.landmark),
+        ];
+      default:
+        return const [
+          _RoleFilterOption('ALL', 'Semua', LucideIcons.messageSquare),
+          _RoleFilterOption('penyuluh', 'Penyuluh BPP', LucideIcons.stethoscope),
+          _RoleFilterOption('admin', 'Penjual', LucideIcons.store),
+          _RoleFilterOption('dinas', 'Dinas Pertanian', LucideIcons.landmark),
+        ];
+    }
   }
 
-  bool get _isPenyuluh =>
-      (AuthRepository().currentUser?.role ?? '').toLowerCase() == 'penyuluh';
+  List<ChatConversationModel> _sortByLatest(List<ChatConversationModel> list) {
+    final sorted = List<ChatConversationModel>.from(list);
+    sorted.sort((a, b) {
+      final aTime =
+          a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bTime =
+          b.lastMessage?.createdAt ?? b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bTime.compareTo(aTime);
+    });
+    return sorted;
+  }
 
   @override
   void initState() {
     super.initState();
-    _activeFilter = (_canAccessOrderChat && widget.initialTab.toUpperCase() == 'ORDER')
-        ? 'ORDER'
-        : 'DIRECT';
+    _activeFilter =
+        (_canAccessOrderChat && widget.initialTab.toUpperCase() == 'ORDER')
+            ? 'ORDER'
+            : 'DIRECT';
+    _chatService.retainRealtime();
+    _realtimeSub = _chatService.realtimeEvents.listen(_handleRealtimeEvent);
     _loadData();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
+    for (final timer in _typingTimers.values) {
+      timer.cancel();
+    }
+    _typingTimers.clear();
+    _chatService.releaseRealtime();
+    super.dispose();
+  }
+
+  void _handleRealtimeEvent(ChatRealtimeEvent event) {
+    if (!mounted) return;
+
+    if (event.type == 'chat:connected') {
+      setState(() {
+        _conversations = _conversations.map((c) {
+          final oid = c.otherParticipant?.id ?? '';
+          return oid.isNotEmpty
+              ? c.copyWith(otherOnline: _chatService.onlineUserIds.contains(oid))
+              : c;
+        }).toList();
+      });
+      _loadData(silent: true);
+      return;
+    }
+
+    if (event.type == 'chat:presence') {
+      final uid = (event.data['user_id'] ?? '').toString();
+      final online = event.data['online'] == true;
+      setState(() {
+        _conversations = _conversations.map((c) {
+          if (c.otherParticipant?.id == uid) {
+            return c.copyWith(otherOnline: online);
+          }
+          return c;
+        }).toList();
+      });
+      return;
+    }
+
+    if (event.type == 'chat:typing') {
+      final convId = (event.data['conversation_id'] ?? '').toString();
+      final uid = (event.data['user_id'] ?? '').toString();
+      if (convId.isEmpty || uid == _currentUserId) return;
+      final isTyping = event.data['is_typing'] == true;
+      _typingTimers[convId]?.cancel();
+      setState(() {
+        if (isTyping) {
+          _typingConvs[convId] = true;
+        } else {
+          _typingConvs.remove(convId);
+        }
+      });
+      if (isTyping) {
+        _typingTimers[convId] = Timer(const Duration(milliseconds: 3500), () {
+          if (mounted) {
+            setState(() => _typingConvs.remove(convId));
+          }
+        });
+      }
+      return;
+    }
+
+    if (event.type == 'chat:read') {
+      final convId = (event.data['conversation_id'] ?? '').toString();
+      final readerId = (event.data['reader_id'] ?? '').toString();
+      if (readerId == _currentUserId) {
+        setState(() {
+          _conversations = _conversations.map((c) {
+            if (c.id == convId) return c.copyWith(unreadCount: 0);
+            return c;
+          }).toList();
+        });
+      }
+      return;
+    }
+
+    if (event.type == 'chat:message') {
+      final rawMsg = event.data['message'];
+      if (rawMsg is! Map) return;
+      final incoming = ChatMessageModel.fromJson(
+        Map<String, dynamic>.from(rawMsg),
+      );
+      final idx =
+          _conversations.indexWhere((c) => c.id == incoming.conversationId);
+      if (idx == -1) {
+        _loadData(silent: true);
+        return;
+      }
+
+      setState(() {
+        _typingConvs.remove(incoming.conversationId);
+        final current = _conversations[idx];
+        final bumpUnread =
+            !_isInRoom && incoming.senderId != _currentUserId;
+        final updated = current.copyWith(
+          lastMessage: incoming,
+          updatedAt: incoming.createdAt ?? DateTime.now(),
+          unreadCount:
+              bumpUnread ? current.unreadCount + 1 : current.unreadCount,
+        );
+        _conversations.removeAt(idx);
+        _conversations.insert(0, updated);
+        _conversations = _sortByLatest(_conversations);
+      });
+    }
+  }
+
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     try {
       final results = await Future.wait([
         _chatService.fetchConversations(),
@@ -51,15 +241,81 @@ class _ChatListScreenState extends State<ChatListScreen> {
       ]);
       if (!mounted) return;
       setState(() {
-        _conversations = results[0] as List<ChatConversationModel>;
+        final hydrated = (results[0] as List<ChatConversationModel>).map((c) {
+          final oid = c.otherParticipant?.id ?? '';
+          final isOnline = c.otherOnline ||
+              (oid.isNotEmpty && _chatService.onlineUserIds.contains(oid));
+          return c.copyWith(otherOnline: isOnline);
+        }).toList();
+        _conversations = _sortByLatest(hydrated);
         _contacts = results[1] as List<ChatParticipant>;
         _isLoading = false;
       });
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _onSearchChanged(String value, [String? roleOverride]) {
+    _searchDebounce?.cancel();
+    final trimmed = value.trim();
+    final activeRole = roleOverride ?? _selectedRoleFilter;
+
+    if (trimmed.isEmpty) {
+      setState(() {
+        _searchQuery = '';
+        _searchResults = [];
+        _isSearching = false;
+      });
+      return;
+    }
+
+    final q = trimmed.toLowerCase();
+    final localHits = _contacts.where((c) {
+      final matchesRole =
+          activeRole == 'ALL' || c.role.toLowerCase() == activeRole;
+      if (!matchesRole) return false;
+      return c.fullName.toLowerCase().contains(q) ||
+          c.email.toLowerCase().contains(q) ||
+          (c.villageName ?? '').toLowerCase().contains(q) ||
+          c.roleLabel.toLowerCase().contains(q);
+    }).toList();
+
+    setState(() {
+      _searchQuery = value;
+      _searchResults = localHits;
+      _isSearching = true;
+    });
+
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final remote = await _chatService.fetchContacts(
+          search: trimmed,
+          role: activeRole == 'ALL' ? null : activeRole,
+        );
+        if (!mounted || _searchCtrl.text.trim() != trimmed) return;
+        setState(() {
+          _searchResults = remote;
+          _isSearching = false;
+        });
+      } catch (_) {
+        if (mounted) {
+          setState(() => _isSearching = false);
+        }
+      }
+    });
+  }
+
+  Future<void> _openChatRoom(ChatConversationModel conv) async {
+    _isInRoom = true;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ChatRoomScreen(conversation: conv)),
+    );
+    _isInRoom = false;
+    _loadData(silent: true);
   }
 
   Future<void> _openChatWithParticipant(ChatParticipant participant) async {
@@ -69,11 +325,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
         title: 'DM — ${participant.fullName}',
       );
       if (!mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ChatRoomScreen(conversation: conv)),
-      );
-      _loadData();
+      _searchCtrl.clear();
+      _onSearchChanged('');
+      await _openChatRoom(conv);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -85,78 +339,58 @@ class _ChatListScreenState extends State<ChatListScreen> {
     }
   }
 
-  Future<void> _openQuickRoleChat(String targetRole, String title) async {
-    try {
-      final conv = await _chatService.openDirectConversation(
-        targetRole: targetRole,
-        title: title,
-      );
-      if (!mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ChatRoomScreen(conversation: conv)),
-      );
-      _loadData();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Kontak belum tersedia: $e'),
-          backgroundColor: AppColors.warning,
-        ),
-      );
+  Map<String, int> get _roleUnreadCounts {
+    final counts = <String, int>{'ALL': 0};
+    final baseList = (_activeFilter == 'ORDER' && _canAccessOrderChat)
+        ? _conversations.where((c) => c.isOrderChat)
+        : _conversations.where((c) => !c.isOrderChat);
+
+    for (final c in baseList) {
+      counts['ALL'] = (counts['ALL'] ?? 0) + c.unreadCount;
+      final role = c.otherParticipant?.role.toLowerCase() ?? '';
+      if (role.isNotEmpty) {
+        counts[role] = (counts[role] ?? 0) + c.unreadCount;
+      }
     }
+    return counts;
   }
 
   List<ChatConversationModel> get _filteredConversations {
-    if (_activeFilter == 'ORDER' && _canAccessOrderChat) {
-      return _conversations.where((c) => c.isOrderChat).toList();
+    final byType = (_activeFilter == 'ORDER' && _canAccessOrderChat)
+        ? _conversations.where((c) => c.isOrderChat).toList()
+        : _conversations.where((c) => !c.isOrderChat).toList();
+
+    final byRole = _selectedRoleFilter == 'ALL'
+        ? byType
+        : byType
+            .where(
+              (c) =>
+                  (c.otherParticipant?.role ?? '').toLowerCase() ==
+                  _selectedRoleFilter,
+            )
+            .toList();
+
+    return _sortByLatest(byRole);
+  }
+
+  String _activeRoleLabel() {
+    for (final opt in _roleFilterOptions) {
+      if (opt.role == _selectedRoleFilter) return opt.label;
     }
-    return _conversations.where((c) => !c.isOrderChat).toList();
+    return 'Kontak';
   }
 
   @override
   Widget build(BuildContext context) {
-    final orderSubtitle = _canAccessOrderChat
-        ? 'Direct Message 5-Role & Chat Penjualan Order'
-        : 'Direct Message 5-Role Komunitas & Koordinasi Desa';
+    final unreadCounts = _roleUnreadCounts;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Pesan & Konsultasi Terpadu',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            Text(
-              orderSubtitle,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            onPressed: _loadData,
-            icon: const Icon(LucideIcons.refreshCw, size: 19),
-            tooltip: 'Muat Ulang',
-          ),
-        ],
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: const LapakTaniAppBar(
+        title: 'Pesan',
       ),
       body: RefreshIndicator(
-        onRefresh: _loadData,
+        onRefresh: () => _loadData(),
         color: AppColors.primary,
         child: _isLoading
             ? const Center(
@@ -165,123 +399,60 @@ class _ChatListScreenState extends State<ChatListScreen> {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Text(
-                    'Akses Cepat Konsultasi & Koordinasi',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: [
-                        if (_isPenyuluh) ...[
-                          _QuickRoleChip(
-                            icon: LucideIcons.landmark,
-                            label: 'DM Dinas Pertanian',
-                            color: AppColors.accent,
-                            onTap: () => _openQuickRoleChat(
-                              'dinas',
-                              'Koordinasi Dinas Pertanian Sumenep',
-                            ),
+                      children: _roleFilterOptions.map((opt) {
+                        final selected = _selectedRoleFilter == opt.role;
+                        final unread = unreadCounts[opt.role] ?? 0;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _RoleFilterChip(
+                            icon: opt.icon,
+                            label: opt.label,
+                            selected: selected,
+                            unreadCount: unread,
+                            onTap: () {
+                              setState(() => _selectedRoleFilter = opt.role);
+                              if (_searchCtrl.text.trim().isNotEmpty) {
+                                _onSearchChanged(_searchCtrl.text, opt.role);
+                              }
+                            },
                           ),
-                          const SizedBox(width: 8),
-                          _QuickRoleChip(
-                            icon: LucideIcons.user,
-                            label: 'DM Petani Desa',
-                            color: AppColors.primary,
-                            onTap: () => _openQuickRoleChat(
-                              'petani',
-                              'Pendampingan Petani Desa',
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ] else ...[
-                          _QuickRoleChip(
-                            icon: LucideIcons.stethoscope,
-                            label: 'Chat Penyuluh BPP',
-                            color: AppColors.primaryDark,
-                            onTap: () => _openQuickRoleChat(
-                              'penyuluh',
-                              'Konsultasi Penyuluh BPP Sumenep',
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        _QuickRoleChip(
-                          icon: LucideIcons.store,
-                          label: 'Chat Admin Toko',
-                          color: AppColors.accent,
-                          onTap: () => _openQuickRoleChat(
-                            'admin',
-                            'Koordinasi Toko Mitra Tani',
-                          ),
-                        ),
-                        ..._contacts.take(6).map(
-                              (c) => Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: _QuickRoleChip(
-                                  icon: LucideIcons.userCheck,
-                                  label: '${c.fullName} (${c.roleLabel})',
-                                  color: AppColors.info,
-                                  onTap: () => _openChatWithParticipant(c),
-                                ),
-                              ),
-                            ),
-                      ],
+                        );
+                      }).toList(),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _buildFilterChip('DIRECT', 'Pesan Langsung (DM)'),
-                      if (_canAccessOrderChat) ...[
+                  const SizedBox(height: 12),
+                  _buildContactSearchBar(),
+                  if (_searchQuery.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _buildContactSearchResults(),
+                  ],
+                  if (_canAccessOrderChat) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        _buildFilterChip('DIRECT', 'Pesan Langsung (DM)'),
                         const SizedBox(width: 8),
                         _buildFilterChip('ORDER', 'Chat Penjualan'),
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   if (_filteredConversations.isEmpty)
-                    Container(
+                    LapakTaniCard(
                       padding: const EdgeInsets.symmetric(
-                        vertical: 36,
-                        horizontal: 20,
+                        vertical: 20,
+                        horizontal: 16,
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.outline),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            LucideIcons.messageSquare,
-                            size: 36,
-                            color: AppColors.textMuted.withValues(alpha: 0.6),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Belum ada percakapan di kategori ini',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Pilih tombol Akses Cepat di atas atau chat langsung dari pesanan & forum edukasi.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.5,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
+                      child: LapakTaniEmptyState(
+                        icon: LucideIcons.messageSquare,
+                        title: _selectedRoleFilter == 'ALL'
+                            ? 'Belum ada percakapan'
+                            : 'Belum ada chat dengan ${_activeRoleLabel()}',
+                        subtitle:
+                            'Cari kontak terdaftar di atas untuk memulai chat.',
                       ),
                     )
                   else
@@ -289,6 +460,185 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ],
               ),
       ),
+    );
+  }
+
+  Widget _buildContactSearchBar() {
+    final hint = _selectedRoleFilter == 'ALL'
+        ? 'Cari kontak terdaftar...'
+        : 'Cari ${_activeRoleLabel()}...';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            LucideIcons.search,
+            size: 16,
+            color: AppColors.neutralMuted,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (val) => _onSearchChanged(val),
+              textInputAction: TextInputAction.search,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                hintText: hint,
+                hintStyle: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  color: AppColors.neutralSubtle,
+                ),
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+          if (_searchCtrl.text.isNotEmpty)
+            InkWell(
+              onTap: () {
+                _searchCtrl.clear();
+                _onSearchChanged('');
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(
+                  LucideIcons.x,
+                  size: 16,
+                  color: AppColors.neutralMuted,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContactSearchResults() {
+    return LapakTaniCard(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: _isSearching && _searchResults.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Mencari kontak terdaftar "${_searchQuery.trim()}"...',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : _searchResults.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'Tidak ada kontak terdaftar untuk "${_searchQuery.trim()}".',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                )
+              : Column(
+                  children: _searchResults.map((c) {
+                    final peerOnline =
+                        c.online || _chatService.onlineUserIds.contains(c.id);
+                    return ListTile(
+                      dense: true,
+                      leading: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor: AppColors.primaryTint,
+                            child: Text(
+                              c.fullName.isNotEmpty
+                                  ? c.fullName[0].toUpperCase()
+                                  : 'U',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                          ),
+                          if (peerOnline)
+                            Positioned(
+                              right: -1,
+                              bottom: -1,
+                              child: Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      title: Text(
+                        c.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        c.villageName != null && c.villageName!.isNotEmpty
+                            ? '${c.villageName} • ${c.email}'
+                            : c.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      trailing: LapakTaniStatusPill(
+                        label: c.roleLabel,
+                        backgroundColor: AppColors.primaryTint,
+                        textColor: AppColors.primaryDark,
+                        fontSize: 9.5,
+                      ),
+                      onTap: () => _openChatWithParticipant(c),
+                    );
+                  }).toList(),
+                ),
     );
   }
 
@@ -316,6 +666,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Widget _buildConversationTile(ChatConversationModel conv) {
     final other = conv.otherParticipant;
     final last = conv.lastMessage;
+    final isTyping = _typingConvs[conv.id] == true;
     final timeStr = (last?.createdAt ?? conv.updatedAt) != null
         ? DateFormat('dd/MM HH:mm')
             .format((last?.createdAt ?? conv.updatedAt)!.toLocal())
@@ -324,25 +675,45 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.outline),
-        boxShadow: AppColors.softShadow,
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: ListTile(
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: conv.isOrderChat
-              ? AppColors.warningSoft
-              : AppColors.surfaceSoft,
-          child: Icon(
-            conv.isOrderChat
-                ? LucideIcons.shoppingBag
-                : LucideIcons.messageCircle,
-            color: conv.isOrderChat ? AppColors.accent : AppColors.primary,
-            size: 20,
-          ),
+        leading: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleAvatar(
+              backgroundColor: conv.isOrderChat
+                  ? AppColors.warningSoft
+                  : AppColors.surfaceSoft,
+              child: Icon(
+                conv.isOrderChat
+                    ? LucideIcons.shoppingBag
+                    : LucideIcons.messageCircle,
+                color: conv.isOrderChat
+                    ? AppColors.tertiaryText
+                    : AppColors.primary,
+                size: 20,
+              ),
+            ),
+            if (conv.otherOnline)
+              Positioned(
+                right: -1,
+                bottom: -1,
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                ),
+              ),
+          ],
         ),
         title: Row(
           children: [
@@ -358,7 +729,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
               ),
             ),
-            if (timeStr.isNotEmpty)
+            if (timeStr.isNotEmpty) ...[
+              const SizedBox(width: 8),
               Text(
                 timeStr,
                 style: GoogleFonts.plusJakartaSans(
@@ -366,52 +738,30 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   color: AppColors.textMuted,
                 ),
               ),
+            ],
           ],
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 3),
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
                 if (other != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceSoft,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      other.roleLabel,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
+                  LapakTaniStatusPill(
+                    label: other.roleLabel,
+                    backgroundColor: AppColors.primaryTint,
+                    textColor: AppColors.primaryDark,
+                    fontSize: 9.5,
                   ),
                 if (conv.isOrderChat)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.warningSoft,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'ORDER',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.warning,
-                      ),
-                    ),
+                  const LapakTaniStatusPill(
+                    label: 'ORDER',
+                    backgroundColor: AppColors.tertiaryTint,
+                    textColor: AppColors.tertiaryText,
+                    fontSize: 9.5,
                   ),
               ],
             ),
@@ -420,12 +770,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    last?.body ?? 'Ketuk untuk mulai menulis pesan...',
+                    isTyping
+                        ? 'Sedang mengetik...'
+                        : (last?.body ?? 'Ketuk untuk mulai menulis pesan...'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      fontWeight:
+                          isTyping ? FontWeight.w700 : FontWeight.w400,
+                      fontStyle:
+                          isTyping ? FontStyle.italic : FontStyle.normal,
+                      color: isTyping
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -453,30 +811,24 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ),
           ],
         ),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ChatRoomScreen(conversation: conv),
-            ),
-          );
-          _loadData();
-        },
+        onTap: () => _openChatRoom(conv),
       ),
     );
   }
 }
 
-class _QuickRoleChip extends StatelessWidget {
+class _RoleFilterChip extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color color;
+  final bool selected;
+  final int unreadCount;
   final VoidCallback onTap;
 
-  const _QuickRoleChip({
+  const _RoleFilterChip({
     required this.icon,
     required this.label,
-    required this.color,
+    required this.selected,
+    required this.unreadCount,
     required this.onTap,
   });
 
@@ -488,23 +840,47 @@ class _QuickRoleChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: selected ? AppColors.primary : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: color),
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? Colors.white : AppColors.neutralMuted,
+            ),
             const SizedBox(width: 6),
             Text(
               label,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: selected ? Colors.white : AppColors.textPrimary,
               ),
             ),
+            if (unreadCount > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: selected ? Colors.white : AppColors.error,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  unreadCount > 99 ? '99+' : '$unreadCount',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? AppColors.primary : Colors.white,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

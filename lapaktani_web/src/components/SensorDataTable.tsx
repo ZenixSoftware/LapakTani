@@ -6,6 +6,7 @@ import {
   getPlotFertilityStatus,
   type FertilityStatus,
 } from '../utils/monitoringHelpers';
+import { KpiCard, PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface SensorDataTableProps {
   plots: LandPlotRecord[];
@@ -140,55 +141,47 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="inline-flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-wider text-[#166534]">
-            <span className="material-symbols-outlined text-[16px]">sensors</span>
-            Telemetri Sensor Tanah 8-in-1 &bull; Kabupaten Sumenep
-          </div>
-          <h1 className="text-2xl font-extrabold text-gray-900 mt-0.5">
-            Data Sensor Lapangan
-          </h1>
-          <p className="text-[13px] text-gray-500">
-            Rata-rata 8 parameter unsur hara tanah (Suhu, Kelembaban, EC, pH, N, P, K, Kesuburan) dan tabel inspeksi per titik lahan.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => downloadPlotsCsv(filteredPlots)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 border border-[#E2E8F0] text-[#0D5136] text-[12.5px] font-bold shadow-sm transition-colors"
-          >
-            <span className="material-symbols-outlined text-[17px]">download</span>
-            Ekspor CSV ({filteredPlots.length})
-          </button>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#166534] hover:bg-[#0D5136] text-white text-[12.5px] font-bold shadow-sm transition-colors disabled:opacity-50"
-          >
-            <span className={`material-symbols-outlined text-[17px] ${isLoading ? 'animate-spin' : ''}`}>
-              refresh
-            </span>
-            Refresh Data
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Telemetri Sensor Tanah 8-in-1 • Kabupaten Sumenep"
+        eyebrowIcon="sensors"
+        title="Data Sensor Lapangan"
+        subtitle="Rata-rata 8 parameter unsur hara tanah (Suhu, Kelembaban, EC, pH, N, P, K, Kesuburan) dan tabel inspeksi per titik lahan."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => downloadPlotsCsv(filteredPlots)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-surface-card hover:bg-lt-surface-canvas border border-lt-border text-lt-neutral text-[12.5px] font-bold shadow-sm transition-colors"
+            >
+              <span className="material-symbols-outlined text-[17px]">download</span>
+              Ekspor CSV ({filteredPlots.length})
+            </button>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white text-[12.5px] font-bold shadow-sm transition-colors disabled:opacity-50"
+            >
+              <span className={`material-symbols-outlined text-[17px] ${isLoading ? 'animate-spin' : ''}`}>
+                refresh
+              </span>
+              Refresh Data
+            </button>
+          </>
+        }
+      />
 
       {/* Filter Toolbar */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <SurfaceCard bodyClassName="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <label htmlFor="desaSensorFilter" className="text-[12.5px] font-bold text-gray-700">
+          <label htmlFor="desaSensorFilter" className="text-[12.5px] font-bold text-lt-neutral">
             Wilayah / Desa:
           </label>
           <select
             id="desaSensorFilter"
             value={selectedDesa}
             onChange={(e) => setSelectedDesa(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0] text-[12.5px] font-bold text-gray-800 focus:outline-none focus:border-[#166534]"
+            className="px-3 py-2 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12.5px] font-bold text-lt-neutral focus:outline-none focus:border-lt-primary"
           >
             <option value="">Semua Wilayah / Desa ({plots.length} Titik)</option>
             {uniqueVillages.map((desa) => (
@@ -198,7 +191,7 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
             ))}
           </select>
 
-          <div className="flex items-center gap-1 bg-[#F8FAF9] p-1 rounded-xl border border-[#E2E8F0]">
+          <div className="flex items-center gap-1 bg-lt-surface-canvas p-1 rounded-xl border border-lt-border">
             {(['all', 'optimal', 'sedang', 'kritis'] as const).map((st) => (
               <button
                 key={st}
@@ -206,8 +199,8 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                 onClick={() => setFertilityFilter(st)}
                 className={`px-2.5 py-1 rounded-lg text-[11.5px] font-bold capitalize transition-all ${
                   fertilityFilter === st
-                    ? 'bg-[#0D5136] text-white'
-                    : 'text-gray-600 hover:text-gray-900'
+                    ? 'bg-lt-primary text-white'
+                    : 'text-lt-neutral-muted hover:text-lt-neutral'
                 }`}
               >
                 {st === 'all' ? 'Semua' : st}
@@ -218,7 +211,7 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
 
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
-            <span className="material-symbols-outlined text-gray-400 text-[18px] absolute left-3 top-1/2 -translate-y-1/2">
+            <span className="material-symbols-outlined text-lt-neutral-subtle text-[18px] absolute left-3 top-1/2 -translate-y-1/2">
               search
             </span>
             <input
@@ -226,7 +219,7 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter desa, Poktan, komoditas..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0] text-[12.5px] focus:outline-none focus:border-[#166534]"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12.5px] focus:outline-none focus:border-lt-primary"
             />
           </div>
           {(selectedDesa || fertilityFilter !== 'all' || searchQuery) && (
@@ -237,88 +230,80 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                 setFertilityFilter('all');
                 setSearchQuery('');
               }}
-              className="px-3 py-2 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0] text-[12px] font-bold text-gray-700 hover:bg-gray-100"
+              className="px-3 py-2 rounded-xl bg-lt-surface-canvas border border-lt-border text-[12px] font-bold text-lt-neutral hover:bg-lt-surface-canvas"
             >
               Reset
             </button>
           )}
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* 8 Parameter Metric Cards Grid (SmartAgri 8-in-1 Live Aggregations) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-[13px] font-extrabold text-gray-800 uppercase tracking-wider">
+            <h2 className="text-[13px] font-extrabold text-lt-neutral uppercase tracking-wider">
               Rata-Rata 8 Parameter Unsur Tanah
             </h2>
-            <p className="text-[12px] text-gray-500">
+            <p className="text-[12px] text-lt-neutral-muted">
               Kalkulasi agregat live dari {filteredPlots.length} titik filter aktif
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#166534] border border-emerald-200 text-[11px] font-extrabold">
+          <span className="px-2.5 py-1 rounded-lg bg-lt-primary-tint text-lt-primary border border-lt-primary-border text-[11px] font-extrabold">
             8 Sensor Aktif
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {metricCards.map((card) => (
-            <div
+            <KpiCard
               key={card.label}
-              className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm flex flex-col justify-between hover:border-[#22C55E] transition-colors"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                  {card.label}
-                </span>
-                <span className="material-symbols-outlined text-[18px] text-[#166534]">
-                  {card.icon}
-                </span>
-              </div>
-              <div className="my-2.5">
-                <span className="text-2xl font-extrabold text-gray-900 font-mono">
+              className="p-4 hover:border-lt-primary transition-colors"
+              label={card.label}
+              icon={card.icon}
+              tone={card.ok ? 'primary' : 'tertiary'}
+              value={
+                <>
                   {filteredPlots.length > 0 ? card.value : '--'}
-                </span>
-                {card.unit && (
-                  <span className="text-[12px] font-bold text-gray-500 ml-1">{card.unit}</span>
-                )}
-              </div>
-              <div className="pt-2 border-t border-[#F1F5F9] flex items-center justify-between text-[11px]">
-                <span className="text-gray-500">{card.target}</span>
-                <span
-                  className={`px-2 py-0.5 rounded font-bold ${
-                    card.ok
-                      ? 'bg-emerald-50 text-[#166534]'
-                      : 'bg-amber-50 text-amber-800'
-                  }`}
-                >
-                  {card.badge}
-                </span>
-              </div>
-            </div>
+                  {card.unit && (
+                    <span className="text-[12px] font-bold text-lt-neutral-muted ml-1">{card.unit}</span>
+                  )}
+                </>
+              }
+              sub={
+                <div className="pt-2 border-t border-lt-surface-canvas flex items-center justify-between text-[11px]">
+                  <span className="text-lt-neutral-muted">{card.target}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded font-bold ${
+                      card.ok
+                        ? 'bg-lt-primary-tint text-lt-primary'
+                        : 'bg-lt-tertiary-tint text-lt-tertiary-text'
+                    }`}
+                  >
+                    {card.badge}
+                  </span>
+                </div>
+              }
+            />
           ))}
         </div>
       </div>
 
       {/* Village Recapitulation Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-[#F8FAF9]">
-          <div>
-            <h2 className="text-[14px] font-extrabold text-gray-900 uppercase tracking-wide">
-              Rekapitulasi Rata-Rata 8 Unsur Tanah per Desa
-            </h2>
-            <p className="text-[12px] text-gray-500">
-              Klik baris desa untuk memfilter seluruh log telemetri sensor di bawah
-            </p>
-          </div>
-          <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] text-[11.5px] font-bold text-[#0D5136] font-mono">
+      <SurfaceCard
+        noPadding
+        title="Rekapitulasi Rata-Rata 8 Unsur Tanah per Desa"
+        subtitle="Klik baris desa untuk memfilter seluruh log telemetri sensor di bawah"
+        headerRight={
+          <span className="px-2.5 py-1 rounded-lg bg-lt-surface-card border border-lt-border text-[11.5px] font-bold text-lt-neutral font-mono">
             {villageRecapRows.length} Desa
           </span>
-        </div>
+        }
+      >
 
         <div className="overflow-x-auto">
           <table className="w-full text-[12.5px] text-left">
-            <thead className="bg-[#F8FAF9] text-gray-600 uppercase text-[11px] font-extrabold border-b border-[#E2E8F0]">
+            <thead className="bg-lt-surface-canvas text-lt-neutral-muted uppercase text-[11px] font-extrabold border-b border-lt-border">
               <tr>
                 <th className="px-4 py-3">Desa</th>
                 <th className="px-3 py-3 text-center">Sampel</th>
@@ -332,7 +317,7 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                 <th className="px-3 py-3 text-right">Fertility</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-lt-surface-canvas">
               {villageRecapRows.map((row) => {
                 const isSelected = selectedDesa === row.desa;
                 return (
@@ -340,10 +325,10 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                     key={row.desa}
                     onClick={() => setSelectedDesa(isSelected ? '' : row.desa)}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-emerald-50 font-bold' : 'hover:bg-[#F8FAF9]'
+                      isSelected ? 'bg-lt-primary-tint font-bold' : 'hover:bg-lt-surface-canvas'
                     }`}
                   >
-                    <td className="px-4 py-3 font-extrabold text-gray-900">Desa {row.desa}</td>
+                    <td className="px-4 py-3 font-extrabold text-lt-neutral">Desa {row.desa}</td>
                     <td className="px-3 py-3 text-center font-mono">{row.count}</td>
                     <td className="px-3 py-3 text-right font-mono">{row.avgTemp.toFixed(1)}</td>
                     <td className="px-3 py-3 text-right font-mono">{row.avgMoisture.toFixed(1)}</td>
@@ -352,7 +337,7 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                     <td className="px-3 py-3 text-right font-mono">{row.avgN.toFixed(1)}</td>
                     <td className="px-3 py-3 text-right font-mono">{row.avgP.toFixed(1)}</td>
                     <td className="px-3 py-3 text-right font-mono">{row.avgK.toFixed(1)}</td>
-                    <td className="px-3 py-3 text-right font-mono font-extrabold text-[#166534]">
+                    <td className="px-3 py-3 text-right font-mono font-extrabold text-lt-primary">
                       {row.avgFertility.toFixed(0)}
                     </td>
                   </tr>
@@ -361,27 +346,23 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Detailed Telemetry Log Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-[#F8FAF9]">
-          <div>
-            <h2 className="text-[14px] font-extrabold text-gray-900 uppercase tracking-wide">
-              Log Telemetri Sensor 8-in-1 ({filteredPlots.length})
-            </h2>
-            <p className="text-[12px] text-gray-500">
-              Inspeksi lengkap Suhu, Kelembaban, EC, pH, Nitrogen, Fosfor, Kalium, dan Status Kesuburan
-            </p>
-          </div>
-          <span className="text-[11.5px] font-bold text-[#166534]">
+      <SurfaceCard
+        noPadding
+        title={`Log Telemetri Sensor 8-in-1 (${filteredPlots.length})`}
+        subtitle="Inspeksi lengkap Suhu, Kelembaban, EC, pH, Nitrogen, Fosfor, Kalium, dan Status Kesuburan"
+        headerRight={
+          <span className="text-[11.5px] font-bold text-lt-primary">
             Klik tombol Inspeksi untuk mengisi Rekomendasi PPL
           </span>
-        </div>
+        }
+      >
 
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] text-left">
-            <thead className="bg-[#F8FAF9] text-gray-600 uppercase text-[10.5px] font-extrabold border-b border-[#E2E8F0]">
+            <thead className="bg-lt-surface-canvas text-lt-neutral-muted uppercase text-[10.5px] font-extrabold border-b border-lt-border">
               <tr>
                 <th className="px-4 py-3">Desa / Poktan</th>
                 <th className="px-3 py-3">Komoditas</th>
@@ -396,26 +377,30 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-lt-surface-canvas">
               {filteredPlots.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
-                    Tidak ada log sensor yang sesuai dengan filter.
+                  <td colSpan={11}>
+                    <StatePanel
+                      compact
+                      variant="empty"
+                      title="Tidak ada log sensor yang sesuai dengan filter."
+                    />
                   </td>
                 </tr>
               ) : (
                 filteredPlots.map((plot) => {
                   const status = getPlotFertilityStatus(plot);
                   return (
-                    <tr key={plot.id} className="hover:bg-[#F8FAF9] transition-colors">
+                    <tr key={plot.id} className="hover:bg-lt-surface-canvas transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-extrabold text-gray-900">Desa {plot.nama_desa}</div>
-                        <div className="text-[11px] text-gray-500">
+                        <div className="font-extrabold text-lt-neutral">Desa {plot.nama_desa}</div>
+                        <div className="text-[11px] text-lt-neutral-muted">
                           {plot.kelompok_tani || 'Mandiri'} · {plot.luas_lahan}
                         </div>
                       </td>
                       <td className="px-3 py-3">
-                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-[#166534] font-bold capitalize">
+                        <span className="px-2 py-0.5 rounded bg-lt-primary-tint text-lt-primary font-bold capitalize">
                           {plot.komoditas}
                         </span>
                       </td>
@@ -423,23 +408,23 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                       <td className="px-2.5 py-3 text-right font-mono">{plot.moisture}%</td>
                       <td className="px-2.5 py-3 text-right font-mono">{plot.conductivity}</td>
                       <td className="px-2.5 py-3 text-right font-mono font-bold">{plot.ph}</td>
-                      <td className="px-2.5 py-3 text-right font-mono text-[#166534] font-bold">
+                      <td className="px-2.5 py-3 text-right font-mono text-lt-primary font-bold">
                         {plot.nitrogen}
                       </td>
-                      <td className="px-2.5 py-3 text-right font-mono text-amber-700 font-bold">
+                      <td className="px-2.5 py-3 text-right font-mono text-lt-tertiary-text font-bold">
                         {plot.phosphorus}
                       </td>
-                      <td className="px-2.5 py-3 text-right font-mono text-sky-700 font-bold">
+                      <td className="px-2.5 py-3 text-right font-mono text-lt-secondary-dark font-bold">
                         {plot.potassium}
                       </td>
                       <td className="px-3 py-3 text-center">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase ${
                             status === 'kritis'
-                              ? 'bg-rose-100 text-rose-700'
+                              ? 'bg-lt-error-tint text-lt-error'
                               : status === 'optimal'
-                                ? 'bg-emerald-100 text-[#166534]'
-                                : 'bg-amber-100 text-amber-800'
+                                ? 'bg-lt-primary-tint text-lt-primary'
+                                : 'bg-lt-tertiary-tint text-lt-tertiary-text'
                           }`}
                         >
                           {status} ({plot.fertility})
@@ -449,7 +434,7 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
                         <button
                           type="button"
                           onClick={() => onInspectPlot(plot)}
-                          className="px-3 py-1.5 rounded-lg bg-[#0D5136] hover:bg-[#166534] text-white text-[11.5px] font-bold transition-colors"
+                          className="px-3 py-1.5 rounded-lg bg-lt-primary hover:bg-lt-primary-dark text-white text-[11.5px] font-bold transition-colors"
                         >
                           Inspeksi
                         </button>
@@ -461,7 +446,7 @@ export const SensorDataTable: React.FC<SensorDataTableProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </SurfaceCard>
     </div>
   );
 };

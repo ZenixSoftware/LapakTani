@@ -14,13 +14,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/user_session.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/lapaktani_ui.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
-import '../auth/store_registration_screen.dart';
 import '../cart/cart_screen.dart';
 import '../buyer/screens/wholesale_detail_screen.dart';
 import '../order/order_history_screen.dart';
@@ -44,8 +43,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   List<Map<String, dynamic>> _b2bHarvestPools = [];
   bool _isLoading = true;
   bool _isLoadingB2BPools = false;
-  bool _hasFrozenStoreDraft = false;
-  String _frozenStoreName = 'Toko Mitra';
   final NumberFormat _currencyFormat = NumberFormat('#,###', 'id_ID');
 
   String _searchQuery = '';
@@ -179,38 +176,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     super.initState();
     fetchProducts();
     _fetchB2BHarvestPools();
-    _checkFrozenStoreApplication();
-  }
-
-  Future<void> _checkFrozenStoreApplication() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      bool hasFrozen = prefs.getBool('frozen_store_draft') ?? false;
-      String storeName = prefs.getString('frozen_store_name') ?? 'Toko Anda';
-
-      final token = await _apiService.getToken();
-      if (token != null && token.isNotEmpty) {
-        try {
-          final res = await _apiService.getMyStoreApplication();
-          final app = res['data'] is Map ? res['data']['application'] : null;
-          if (app is Map) {
-            final status = (app['status'] ?? '').toString().toUpperCase();
-            hasFrozen = status == 'DRAFT_FROZEN';
-            if (app['nama_toko'] != null) {
-              storeName = app['nama_toko'].toString();
-            }
-            await prefs.setBool('frozen_store_draft', hasFrozen);
-          }
-        } catch (_) {}
-      }
-
-      if (mounted) {
-        setState(() {
-          _hasFrozenStoreDraft = hasFrozen;
-          _frozenStoreName = storeName;
-        });
-      }
-    } catch (_) {}
   }
 
   Future<void> _fetchB2BHarvestPools() async {
@@ -241,7 +206,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF1E293B),
+                color: AppColors.neutral,
               ),
             ),
           ],
@@ -250,7 +215,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           'Silakan Masuk untuk Melanjutkan: Untuk $actionTitle, masuk atau daftarkan akun LapakTani Anda terlebih dahulu.',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 13,
-            color: const Color(0xFF64748B),
+            color: AppColors.neutralMuted,
           ),
         ),
         actions: [
@@ -259,7 +224,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             child: Text(
               'Nanti Saja',
               style: GoogleFonts.plusJakartaSans(
-                color: const Color(0xFF94A3B8),
+                color: AppColors.neutralSubtle,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -345,64 +310,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   }
 
 
-  final List<Map<String, dynamic>> _quickActions = [
-    {
-      'id': 'langganan',
-      'title': 'Langganan PLUS',
-      'colors': [Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFFD97706)],
-      'icon': LucideIcons.star,
-      'badge': null,
-    },
-    {
-      'id': 'panen-raya',
-      'title': 'Panen Raya',
-      'colors': [Color(0xFF10B981), Color(0xFF0F766E)],
-      'icon': LucideIcons.shoppingBag,
-      'badge': '10.10',
-    },
-    {
-      'id': 'petik-subuh',
-      'title': 'Petik Subuh',
-      'colors': [Color(0xFF38BDF8), Color(0xFF2563EB)],
-      'icon': LucideIcons.zap,
-      'badge': null,
-    },
-    {
-      'id': 'mitra-tani',
-      'title': 'Mitra Tani',
-      'colors': [Color(0xFFA855F7), Color(0xFF4F46E5)],
-      'icon': LucideIcons.users,
-      'badge': null,
-    },
-    {
-      'id': 'bursa-b2b',
-      'title': 'Bursa Partai',
-      'colors': [Color(0xFF0284C7), Color(0xFF0369A1)],
-      'icon': LucideIcons.packageCheck,
-      'badge': 'B2B',
-    },
-    {
-      'id': 'panen-segar',
-      'title': 'Panen Segar',
-      'colors': [Color(0xFF059669), Color(0xFF047857)],
-      'icon': LucideIcons.sprout,
-      'badge': 'Segar',
-    },
-    {
-      'id': 'lapak-pay',
-      'title': 'LapakPay',
-      'colors': [Color(0xFF059669), Color(0xFF166534)],
-      'icon': LucideIcons.wallet,
-      'badge': null,
-    },
-  ];
-
-  final List<Map<String, String>> _recentlyViewed = [
+  final List<Map<String, dynamic>> _recentlyViewed = [
     {
       'title': 'Balik lihat',
       'category': 'Sayur & Daun Hijau',
       'badge': 'Panen Baru',
-      'badgeColor': '0xFF059669',
+      'badgeColor': AppColors.primary,
       'imageUrl':
           'https://lh3.googleusercontent.com/aida-public/AB6AXuBk603kJTTwyMZijNDcrTCQgKIriau9_3zXu-iSr0KlFkT4JKRLGwCHqT38CRGh7rX8YlQRTlXidz0qrQyxKK8-yNR7RsajVjAQH58sYuLdzip0DJzER-4O7icu9gSJDM71DnKZ12cY43Lf7DFN_pIkAEYEvTbBYuHggoR9z4jJjhWssKmZNbASdUOvhnI5_ZigVsPYHONWe7EwzMXIFgMJSL3CIrQtwQzk52zRvcamluL15gDpiPRJ',
     },
@@ -410,7 +323,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       'title': 'Terakhir cek',
       'category': 'Buah & Sayur Segar',
       'badge': 'Hidroponik',
-      'badgeColor': '0xFFDC2626',
+      'badgeColor': AppColors.secondary,
       'imageUrl':
           'https://lh3.googleusercontent.com/aida-public/AB6AXuD8Eqfhsv22uPEELae8HtrhA_aoJjqPPcyMx0XMkPwYuVg00PJgZglsTZF3UQOFRpv3BnMOOP6KbsUaMurybJU1WNEwVKI6YSSVmNBzA6RMDYVRRcqIcxThIvVRh4JWjiWZ6MqqhmahaDt9XUYObA-cS_eyaTxDfZ8vVsymdEPltylegsUmU3bnf0DnUMhYRB3P1nrdx8H4AEWRjnJaR65nCRLpBs2b-bItH_SRaEct5koAudYm5D-y',
     },
@@ -418,7 +331,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       'title': 'Incaranmu',
       'category': 'Buah Pilihan Subuh',
       'badge': 'Grade A',
-      'badgeColor': '0xFFD97706',
+      'badgeColor': AppColors.tertiaryText,
       'imageUrl':
           'https://lh3.googleusercontent.com/aida-public/AB6AXuBPcQz7r-BeW332-246iq6rpbS6BXUUUA32VFj9RgFP2q4EhEgK6bfMd8LE3-_N3cHtNQqVVY0Zu40FOV5XOW0W39E7asaQ4xQl3LmpDXFvJb_kvEH8NVB63cW23OMLe54iyQWf-007AM2TMKI83sjhoUN-nK0wXe8P8-pyWsrNQOfJ3Qiil16FX_aB0H8ysE1LRvN2ndUnREvgVsXc4VzBk93CoqElEiZBdVh-FU-j2otTlJdGhk-W',
     },
@@ -426,44 +339,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       'title': 'Siap diorder',
       'category': 'Beras & Biji-bijian',
       'badge': 'Organik',
-      'badgeColor': '0xFF03AC0E',
+      'badgeColor': AppColors.primary,
       'imageUrl':
           'https://lh3.googleusercontent.com/aida-public/AB6AXuBJDaJ-Pofumldvv-NxLrvsFj7mwyo48JB9Uk29VnJuvkyA2bR3H1hRdCq77kocU16eSNvOTFKKvvcHMoK6YxCr25WbxhSq5DZzAvP0X_asgv_EEAJlnyKeW51So_eIWTtFovyQQ1ySMDHn17M8pONmHe083BT50s2qn_IsA5Jh2gLDu2EurScGmtpr3OrZqfIGEtvkDR4J_Ae_Kezf8vIM50bK4wT6F7EtVF2wJxS_KjC7cppJBXWj',
-    },
-  ];
-
-  final List<Map<String, dynamic>> _flashSaleProducts = [
-    {
-      'id': 101,
-      'title': 'Cabai Rawit',
-      'price': 'Rp18.000',
-      'originalPrice': 'Rp28.000',
-      'imageUrl':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuBnPoW3HPF8GLUmmG2vG5fWEouwSHKDvC5EAdtt8SU2Yf5lxMSxo6D9QvIXGpi-pmhCVhkjT2MeM98MI0vN5Kj3dpufyOgEnqP5tPRO14aBgh8pRhlIzkcpna8uDLEF4ihWOZYxghcdhIUe1BwfWXcoB3t1c1YzaO8TeytQvW5bCCYe37NlUjZt7ip_d724pBise3360VVF7kkatrxoAgiB3iwPpCCF837HTuVwUTXXMdArxZMFyGsg',
-    },
-    {
-      'id': 102,
-      'title': 'Jeruk Garut',
-      'price': 'Rp14.500',
-      'originalPrice': 'Rp22.000',
-      'imageUrl':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuArN-Lyoid5DpvFrH9DKcOQL9NQA-NYSNrpbolqBJoHOERsOS67X9IzZeUuJtA9pF5ZxEelaU5fdSUjj_n_C8gLeyqM_cQ8UgMwv8JFNJt5DX_-HNPyTci9rTfr8XvoZ3kYUuUZRHVcjAL1vQqpffnq2Gg4X-Col3hn-XV74MJvwELBgr4K3_WB8eGJUmsaAZZTbmOinqi-QNwmDGFyofQSQPyjASl8Y65o4O4NuLmB55Kdvl3hg7oj',
-    },
-    {
-      'id': 103,
-      'title': 'Jamur Tiram',
-      'price': 'Rp8.500',
-      'originalPrice': 'Rp12.000',
-      'imageUrl':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuA19PZV-0-evC8z3G_xTKePsNfdfwtNhOQo2x_y5o-Q_zRNRUD_YU_dD81wvVCkE3VVgxi7b7BcVHtZPiBb-ZXJLnbQHPPKiLredVLdW9gsgUId6L_YWb_Dw7Hz47LosEVhd8uuBL8iBG-P9t_L0Cko2wrQzqcpHgQITy6erbV2IpRnYt1qOEHRTtHzlI4sDO_yuis0v9lKqwa3-eOL8BXebxbCQAGQbFcnEVSp-jz9uugE_jjEp_ez',
-    },
-    {
-      'id': 104,
-      'title': 'Bawang Merah',
-      'price': 'Rp24.000',
-      'originalPrice': 'Rp32.000',
-      'imageUrl':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuC5dwR9LdFz_gwSFKBq0oYs39uUS46E2wAZmuRsuW6w1DZozkRFFwX9p8Rz_akKAN0mRhAxt66cg0sq_OMyssrIiYNneR4xPgI3rw9Yz2SmQwGUI7uceoiKiifcZi7mERId9D-ZQ7qHDjb3oiaQRazdH4cQ2P9iGWkm0D-JSdD06nlTopgnij3MOoLsMIzXYtTV9Mt97lXpUM3Psioa4j_imGYvAQ3jPEQXczqHEXbXi4irjbCqBDE8',
     },
   ];
 
@@ -484,7 +362,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('ID komoditas tidak valid atau belum terdaftar di katalog.'),
-            backgroundColor: Color(0xFFEF4444),
+            backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -498,7 +376,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Silakan login terlebih dahulu untuk menambahkan barang ke keranjang.'),
-          backgroundColor: const Color(0xFFEF4444),
+          backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
             label: 'LOGIN',
@@ -533,7 +411,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Gagal menambahkan komoditas ke keranjang.'),
-              backgroundColor: Color(0xFFEF4444),
+              backgroundColor: AppColors.error,
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -545,7 +423,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Silakan login terlebih dahulu untuk menambahkan barang ke keranjang.'),
-            backgroundColor: const Color(0xFFEF4444),
+            backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
             action: SnackBarAction(
               label: 'LOGIN',
@@ -579,7 +457,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         textTheme: GoogleFonts.interTextTheme(),
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F6F8),
+        backgroundColor: AppColors.surfaceCanvas,
         body: SafeArea(
           top: false,
           child: _buildBodyForCurrentTab(),
@@ -618,71 +496,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_hasFrozenStoreDraft)
-                      Container(
-                        margin: const EdgeInsets.fromLTRB(12, 10, 12, 2),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.warningSoft,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.accent.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              LucideIcons.pauseCircle,
-                              size: 20,
-                              color: AppColors.warning,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Pengajuan toko "$_frozenStoreName" dibekukan (Draft). Lanjutkan kapan saja.',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const StoreRegistrationScreen(),
-                                  ),
-                                ).then((_) => _checkFrozenStoreApplication());
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                              ),
-                              child: Text(
-                                'Lanjutkan',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    _buildQuickActionServices(),
                     _buildRecentlyViewedSection(),
                     _buildCategoryTabBar(),
                     _buildMainFeedSection(),
-                    _buildTrustGuaranteeBanner(),
                     const SizedBox(height: 16),
                   ],
                 ),
@@ -698,18 +514,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   Widget _buildWholesaleCatalogTab() {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0F172A),
-        elevation: 0.5,
-        title: Text(
-          'Bursa Grosir & Partai (B2B)',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: LapakTaniAppBar(
+        title: 'Bursa Grosir & Partai (B2B)',
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.shoppingBag, size: 20),
@@ -739,7 +547,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.neutral,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -747,7 +555,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       'Konsolidasi kuota panen borongan langsung dari kebun binaan Mitra Tani bergaransi escrow.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12.5,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralMuted,
                         height: 1.35,
                       ),
                     ),
@@ -766,18 +574,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               onSelected: (val) {
                                 setState(() => _wholesaleFilter = chip);
                               },
-                              selectedColor: const Color(0xFFDCFCE7),
+                              selectedColor: AppColors.primaryTint,
                               checkmarkColor: AppColors.primary,
                               backgroundColor: Colors.white,
                               labelStyle: GoogleFonts.plusJakartaSans(
                                 fontSize: 12,
                                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                color: isSelected ? AppColors.primary : const Color(0xFF475569),
+                                color: isSelected ? AppColors.primary : AppColors.neutralMuted,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(20),
                                 side: BorderSide(
-                                  color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
+                                  color: isSelected ? AppColors.primary : AppColors.border,
                                 ),
                               ),
                             ),
@@ -798,23 +606,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
               )
             else if (_filteredWholesalePools.isEmpty)
-              SliverFillRemaining(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(LucideIcons.packageOpen, size: 48, color: Color(0xFF94A3B8)),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Tidak ada bursa partai untuk kategori ini',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF475569),
-                        ),
-                      ),
-                    ],
-                  ),
+              const SliverFillRemaining(
+                child: LapakTaniEmptyState(
+                  icon: LucideIcons.packageOpen,
+                  title: 'Tidak ada bursa partai',
+                  subtitle: 'Belum ada penawaran partai aktif untuk kategori ini.',
                 ),
               )
             else
@@ -858,10 +654,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(color: AppColors.border),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Color(0x0C000000),
+                                  color: AppColors.shadowFaint,
                                   blurRadius: 8,
                                   offset: Offset(0, 3),
                                 ),
@@ -881,13 +677,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                                 imageUrl,
                                                 fit: BoxFit.cover,
                                                 errorBuilder: (context, error, stackTrace) => Container(
-                                                  color: const Color(0xFFDCFCE7),
-                                                  child: const Icon(LucideIcons.image, size: 36, color: Color(0xFF16A34A)),
+                                                  color: AppColors.primaryTint,
+                                                  child: const Icon(LucideIcons.image, size: 36, color: AppColors.primary),
                                                 ),
                                               )
                                             : Container(
-                                                color: const Color(0xFFDCFCE7),
-                                                child: const Icon(LucideIcons.image, size: 36, color: Color(0xFF16A34A)),
+                                                color: AppColors.primaryTint,
+                                                child: const Icon(LucideIcons.image, size: 36, color: AppColors.primary),
                                               ),
                                       ),
                                     ),
@@ -898,7 +694,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                           gradient: LinearGradient(
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
-                                            colors: [Colors.transparent, Color(0x60000000)],
+                                            colors: [Colors.transparent, AppColors.scrim],
                                           ),
                                         ),
                                       ),
@@ -935,7 +731,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                               style: GoogleFonts.plusJakartaSans(
                                                 fontSize: 10.5,
                                                 fontWeight: FontWeight.w600,
-                                                color: const Color(0xFF166534),
+                                                color: AppColors.primary,
                                               ),
                                             ),
                                           ),
@@ -949,8 +745,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         decoration: BoxDecoration(
                                           color: remainingKg <= 0.01
-                                              ? const Color(0xFFEF4444)
-                                              : const Color(0xFF0284C7),
+                                              ? AppColors.error
+                                              : AppColors.secondary,
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Text(
@@ -980,7 +776,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                               style: GoogleFonts.plusJakartaSans(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
-                                                color: const Color(0xFF64748B),
+                                                color: AppColors.neutralMuted,
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -995,7 +791,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF0F172A),
+                                          color: AppColors.neutral,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -1003,7 +799,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                         'Varietas: $variety',
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 12,
-                                          color: const Color(0xFF64748B),
+                                          color: AppColors.neutralMuted,
                                         ),
                                       ),
                                       const SizedBox(height: 10),
@@ -1011,43 +807,61 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                         crossAxisAlignment: CrossAxisAlignment.baseline,
                                         textBaseline: TextBaseline.alphabetic,
                                         children: [
-                                          Text(
-                                            'Rp ${_currencyFormat.format(priceKg)} / kg',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 16.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppColors.primary,
+                                          Expanded(
+                                            child: Text(
+                                              'Rp ${_currencyFormat.format(priceKg)} / kg',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 16.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.primary,
+                                              ),
                                             ),
                                           ),
-                                          const Spacer(),
-                                          Text(
-                                            'Min. Pesanan ${minOrder.toStringAsFixed(0)} kg',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFFB45309),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              'Min. Pesanan ${minOrder.toStringAsFixed(0)} kg',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.right,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.tertiaryText,
+                                              ),
                                             ),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: 12),
                                       Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text(
-                                            'Terserap: ${_currencyFormat.format(takenKg)} / ${_currencyFormat.format(totalKg)} kg',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF334155),
+                                          Expanded(
+                                            child: Text(
+                                              'Terserap: ${_currencyFormat.format(takenKg)} / ${_currencyFormat.format(totalKg)} kg',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.neutral,
+                                              ),
                                             ),
                                           ),
-                                          Text(
-                                            'Sisa ${_currencyFormat.format(remainingKg)} kg',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: remainingKg <= 0.01 ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              'Sisa ${_currencyFormat.format(remainingKg)} kg',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.right,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: remainingKg <= 0.01 ? AppColors.primary : AppColors.tertiaryText,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -1058,27 +872,32 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                         child: LinearProgressIndicator(
                                           value: progress,
                                           minHeight: 7,
-                                          backgroundColor: const Color(0xFFE2E8F0),
+                                          backgroundColor: AppColors.border,
                                           valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
                                         ),
                                       ),
                                       const SizedBox(height: 12),
-                                      const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                                      const Divider(height: 1, color: AppColors.surfaceCanvas),
                                       const SizedBox(height: 10),
                                       Row(
                                         children: [
                                           const Icon(LucideIcons.calendar, size: 14, color: AppColors.primary),
                                           const SizedBox(width: 5),
-                                          Text(
-                                            'Estimasi Panen: $harvestDate',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF64748B),
+                                          Expanded(
+                                            child: Text(
+                                              'Estimasi Panen: $harvestDate',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.neutralMuted,
+                                              ),
                                             ),
                                           ),
-                                          const Spacer(),
+                                          const SizedBox(width: 8),
                                           Row(
+                                            mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
                                                 'Pesan Borongan',
@@ -1115,18 +934,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
 
   Widget _buildGuestProfileScreen() {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FF),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0.5,
-        title: Text(
-          'Akun Pengguna',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF0F172A),
-          ),
-        ),
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: const LapakTaniAppBar(
+        title: 'Akun Pengguna',
+        automaticallyImplyLeading: false,
       ),
       body: Center(
         child: Padding(
@@ -1138,7 +949,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 width: 80,
                 height: 80,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFDCFCE7),
+                  color: AppColors.primaryTint,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(LucideIcons.user, size: 40, color: AppColors.primary),
@@ -1149,7 +960,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.neutral,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1158,7 +969,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13,
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralMuted,
                   height: 1.4,
                 ),
               ),
@@ -1202,14 +1013,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color(0xFFE5F7E7),
-            Color(0xFFEFF9F0),
-            Color(0xFFF5F6F8),
+            AppColors.primaryTint,
+            AppColors.primaryTint,
+            AppColors.surfaceCanvas,
           ],
         ),
         border: Border(
           bottom: BorderSide(
-            color: Color(0x1F64748B),
+            color: AppColors.shadowMedium,
             width: 1,
           ),
         ),
@@ -1228,25 +1039,32 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFD1FAE5)),
+                    border: Border.all(color: AppColors.primaryTint),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(LucideIcons.user, size: 13, color: AppColors.primary),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Mode Pengunjung',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF334155),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.user, size: 13, color: AppColors.primary),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Mode Pengunjung',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.neutral,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       InkWell(
                         onTap: () {
                           Navigator.push(
@@ -1286,11 +1104,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: const Color(0xFFE2E8F0),
+                            color: AppColors.border,
                           ),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x0A000000),
+                              color: AppColors.shadowFaint,
                               blurRadius: 4,
                               offset: Offset(0, 1),
                             ),
@@ -1301,7 +1119,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             const Icon(
                               LucideIcons.search,
                               size: 15,
-                              color: Color(0xFF94A3B8),
+                              color: AppColors.neutralSubtle,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -1310,7 +1128,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                 enabled: false,
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  color: const Color(0xFF1F2937),
+                                  color: AppColors.neutral,
                                 ),
                                 decoration: InputDecoration(
                                   isDense: true,
@@ -1318,7 +1136,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                   hintText: 'Cari sayur hidroponik, buah segar...',
                                   hintStyle: GoogleFonts.inter(
                                     fontSize: 11.5,
-                                    color: const Color(0xFF94A3B8),
+                                    color: AppColors.neutralSubtle,
                                   ),
                                   border: InputBorder.none,
                                   focusedBorder: InputBorder.none,
@@ -1341,14 +1159,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                 child: Icon(
                                   LucideIcons.camera,
                                   size: 15,
-                                  color: Color(0xFF94A3B8),
+                                  color: AppColors.neutralSubtle,
                                 ),
                               ),
                             ),
                             Container(
                               height: 14,
                               width: 1,
-                              color: const Color(0xFFE2E8F0),
+                              color: AppColors.border,
                               margin: const EdgeInsets.symmetric(horizontal: 6),
                             ),
                             Text(
@@ -1356,7 +1174,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF1F2937),
+                                color: AppColors.neutral,
                               ),
                             ),
                           ],
@@ -1407,7 +1225,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       text: TextSpan(
                         style: GoogleFonts.inter(
                           fontSize: 10.5,
-                          color: const Color(0xFF4B5563),
+                          color: AppColors.neutralMuted,
                         ),
                         children: const [
                           TextSpan(text: 'Dikirim ke '),
@@ -1415,7 +1233,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             text: 'Rumah (Lembang, Kab. Bandung Barat)',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF1F2937),
+                              color: AppColors.neutral,
                             ),
                           ),
                         ],
@@ -1426,7 +1244,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   const Icon(
                     LucideIcons.chevronDown,
                     size: 12,
-                    color: Color(0xFF6B7280),
+                    color: AppColors.neutralMuted,
                   ),
                 ],
               ),
@@ -1455,7 +1273,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             Icon(
               icon,
               size: 21,
-              color: const Color(0xFF334155),
+              color: AppColors.neutral,
             ),
             if (badgeText != null)
               Positioned(
@@ -1464,7 +1282,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444),
+                    color: AppColors.error,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white, width: 1.2),
                   ),
@@ -1490,153 +1308,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _buildQuickActionServices() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-      padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: _quickActions.map((action) {
-              return Expanded(
-                child: InkWell(
-                  onTap: () {
-                    if (action['id'] == 'bursa-b2b') {
-                      setState(() => _currentBottomNavIndex = 1);
-                      return;
-                    }
-                    if (action['id'] == 'panen-segar') {
-                      setState(() {
-                        _currentBottomNavIndex = 0;
-                        _selectedCategory = 'Semua';
-                      });
-                      return;
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Membuka layanan ${action['title']}.'),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                  },
-                  child: Column(
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: action['colors'] as List<Color>,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x14000000),
-                                  blurRadius: 3,
-                                  offset: Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              action['icon'] as IconData,
-                              size: 19,
-                              color: Colors.white,
-                            ),
-                          ),
-                          if (action['badge'] != null)
-                            Positioned(
-                              top: -3,
-                              right: -4,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3.5,
-                                  vertical: 0.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEF4444),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  action['badge'] as String,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 7.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        action['title'] as String,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 9.0,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF334155),
-                          height: 1.1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: Container(
-              width: 32,
-              height: 3,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  width: 14,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildRecentlyViewedSection() {
     return Container(
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
@@ -1644,10 +1315,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
+        border: Border.all(color: AppColors.surfaceCanvas),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A000000),
+            color: AppColors.shadowFaint,
             blurRadius: 3,
             offset: Offset(0, 1),
           ),
@@ -1664,7 +1335,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 13.0,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.neutral,
                 ),
               ),
               InkWell(
@@ -1696,7 +1367,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               separatorBuilder: (context, index) => const SizedBox(width: 6),
               itemBuilder: (context, index) {
                 final item = _recentlyViewed[index];
-                final badgeColorVal = int.parse(item['badgeColor']!);
+                final badgeColor = item['badgeColor'] as Color;
 
                 return InkWell(
                   onTap: () {
@@ -1705,12 +1376,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       'title': '${item['title']} - ${item['category']}',
                       'price_per_kg': 14000,
                       'unit': '/kg',
-                      'category': item['category'],
-                      'grade': item['badge'],
+                      'category': item['category'] as String,
+                      'grade': item['badge'] as String,
                       'village_name': 'Lembang, Bandung Barat',
                       'rating': '4.9',
                       'soldCount': '500+ terjual',
-                      'image_url': item['imageUrl'],
+                      'image_url': item['imageUrl'] as String,
                       'description':
                           'Komoditas ${item['title']} segar berkualitas hasil panen petani mitra LapakTani.',
                     };
@@ -1728,7 +1399,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFF1F5F9)),
+                      border: Border.all(color: AppColors.surfaceCanvas),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1741,15 +1412,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               child: AspectRatio(
                                 aspectRatio: 1,
                                 child: Image.network(
-                                  item['imageUrl']!,
+                                  item['imageUrl'] as String,
                                   fit: BoxFit.cover,
                                   errorBuilder: (context, error, stackTrace) =>
                                       Container(
-                                    color: const Color(0xFFE2E8F0),
+                                    color: AppColors.border,
                                     child: const Icon(
                                       LucideIcons.image,
                                       size: 20,
-                                      color: Color(0xFF94A3B8),
+                                      color: AppColors.neutralSubtle,
                                     ),
                                   ),
                                 ),
@@ -1764,11 +1435,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                   vertical: 1.5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Color(badgeColorVal).withValues(alpha: 0.9),
+                                  color: badgeColor.withValues(alpha: 0.9),
                                   borderRadius: BorderRadius.circular(3),
                                 ),
                                 child: Text(
-                                  item['badge']!,
+                                  item['badge'] as String,
                                   style: GoogleFonts.inter(
                                     fontSize: 7.0,
                                     fontWeight: FontWeight.w700,
@@ -1781,13 +1452,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          item['title']!,
+                          item['title'] as String,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 10.0,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF1E293B),
+                            color: AppColors.neutral,
                           ),
                         ),
                         Text(
@@ -1796,7 +1467,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 9.0,
-                            color: const Color(0xFF64748B),
+                            color: AppColors.neutralMuted,
                           ),
                         ),
                       ],
@@ -1844,7 +1515,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   border: Border.all(
                     color: isSelected
                         ? AppColors.primary
-                        : const Color(0xFFE2E8F0),
+                        : AppColors.border,
                     width: 1,
                   ),
                   boxShadow: isSelected
@@ -1857,7 +1528,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         ]
                       : [
                           const BoxShadow(
-                            color: Color(0x08000000),
+                            color: AppColors.shadowFaint,
                             blurRadius: 2,
                             offset: Offset(0, 1),
                           ),
@@ -1871,7 +1542,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                       color: isSelected
                           ? Colors.white
-                          : const Color(0xFF475569),
+                          : AppColors.neutralMuted,
                     ),
                   ),
                 ),
@@ -1888,15 +1559,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: Column(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _buildFlashSaleWidget()),
-              const SizedBox(width: 6),
-              Expanded(child: _buildOfficialFarmerHeroCard()),
-            ],
-          ),
-          const SizedBox(height: 6),
           if (_isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
@@ -1916,7 +1578,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     const Icon(
                       LucideIcons.packageOpen,
                       size: 36,
-                      color: Color(0xFF94A3B8),
+                      color: AppColors.neutralSubtle,
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -1926,7 +1588,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralMuted,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1961,7 +1623,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
-                childAspectRatio: 0.60,
+                childAspectRatio: 0.56,
               ),
               itemBuilder: (context, index) {
                 final product =
@@ -1984,397 +1646,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       ),
     );
   }
-
-  Widget _buildFlashSaleWidget() {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFEE2E2)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Flash Sale',
-                style: GoogleFonts.inter(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      LucideIcons.clock,
-                      size: 8.5,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      '04:18:22',
-                      style: GoogleFonts.inter(
-                        fontSize: 8.0,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _flashSaleProducts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 4,
-              mainAxisSpacing: 4,
-              mainAxisExtent: 110,
-            ),
-            itemBuilder: (context, index) {
-              final item = _flashSaleProducts[index];
-              return Container(
-                padding: const EdgeInsets.all(3.5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFFEE2E2)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final double imageHeight =
-                        (constraints.maxHeight * 0.58).clamp(30.0, 70.0);
-                    return SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: SizedBox(
-                              height: imageHeight,
-                              width: double.infinity,
-                              child: Image.network(
-                                item['imageUrl']!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Container(
-                                  color: const Color(0xFFE2E8F0),
-                                  child: const Icon(LucideIcons.image, size: 14),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  item['price']!,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: const Color(0xFFDC2626),
-                                  ),
-                                ),
-                                Text(
-                                  item['originalPrice']!,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 7.5,
-                                    color: const Color(0xFF94A3B8),
-                                    decoration: TextDecoration.lineThrough,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 6),
-          Center(
-            child: InkWell(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Menampilkan katalog flash sale.'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
-              },
-              child: Text(
-                'Lihat Semua Flash Sale',
-                style: GoogleFonts.inter(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOfficialFarmerHeroCard() {
-    final heroProduct = {
-      'id': 'hero-1',
-      'title': 'Paket Sayur Sop Komplit & Segar Lembang (1 Kg)',
-      'price_per_kg': 22500,
-      'unit': '/kg',
-      'category': 'Sayuran Segar Organik',
-      'grade': 'Mitra Utama',
-      'village_name': 'Kebun Lembang Segar',
-      'rating': '5.0',
-      'soldCount': '1.2rb terjual',
-      'image_url':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuALDDiNd4kkcbVgjbcQUTzmuQJULFGslfxZfpr6pWVhd7b8tdw5-wGxEupE4H6sArX9vEoHPJayMGt5Q_d0jTT8H1fprQ8UXm9cznmtX0XopfNUr4QvmuF0ZOG7CwBTaJ7ZncHBoAfAlMmdaKZRc3TGFcwcfS_0uSGy7w0HKVbu9MI5D7bLFtiBGbgVqWYWa-FHJkz8lewhG3UB6CEGuTAp1LeGI297Q0oBHs0FL6dm5CM5yhLbEjFO',
-      'description':
-          'Paket Sayur Sop Komplit & Segar Lembang dipanen langsung setiap pagi. Kualitas terjamin segar dengan kombinasi sayur lengkap siap masak.',
-    };
-
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ProductDetailScreen(product: heroProduct),
-          ),
-        );
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFF1F5F9)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A000000),
-              blurRadius: 3,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(
-                  'MITRA UTAMA',
-                  style: GoogleFonts.inter(
-                    fontSize: 7.0,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(
-                  '-15%',
-                  style: GoogleFonts.inter(
-                    fontSize: 7.5,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Image.network(
-                      'https://lh3.googleusercontent.com/aida-public/AB6AXuALDDiNd4kkcbVgjbcQUTzmuQJULFGslfxZfpr6pWVhd7b8tdw5-wGxEupE4H6sArX9vEoHPJayMGt5Q_d0jTT8H1fprQ8UXm9cznmtX0XopfNUr4QvmuF0ZOG7CwBTaJ7ZncHBoAfAlMmdaKZRc3TGFcwcfS_0uSGy7w0HKVbu9MI5D7bLFtiBGbgVqWYWa-FHJkz8lewhG3UB6CEGuTAp1LeGI297Q0oBHs0FL6dm5CM5yhLbEjFO',
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: const Color(0xFFE2E8F0),
-                        child: const Icon(LucideIcons.image, size: 20),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 3,
-                    left: 3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Text(
-                        'Petik Hari Ini',
-                        style: GoogleFonts.inter(
-                          fontSize: 7.0,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3E8FF),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(
-                  'Prioritas',
-                  style: GoogleFonts.inter(
-                    fontSize: 7.0,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF7E22CE),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  'Kebun Lembang Segar',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 9.0,
-                    color: const Color(0xFF64748B),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Paket Sayur Sop Komplit & Segar Lembang (1 Kg)',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 12.0,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF0F172A),
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'Rp22.500',
-            style: GoogleFonts.inter(
-              fontSize: 14.0,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF028A0B),
-            ),
-          ),
-          Row(
-            children: [
-              Text(
-                'Rp28.000',
-                style: GoogleFonts.inter(
-                  fontSize: 8.0,
-                  color: const Color(0xFF94A3B8),
-                  decoration: TextDecoration.lineThrough,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                'Hemat 15%',
-                style: GoogleFonts.inter(
-                  fontSize: 8.0,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFFEF4444),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              const Icon(
-                LucideIcons.star,
-                size: 10,
-                color: Color(0xFFF59E0B),
-              ),
-              const SizedBox(width: 2),
-              Text(
-                '5.0',
-                style: GoogleFonts.inter(
-                  fontSize: 9.0,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1F2937),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                '1.2rb terjual',
-                style: GoogleFonts.inter(
-                  fontSize: 9.0,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
 
   Widget _buildStandardProductCard(Map<String, dynamic> product) {
     final productId = product['id'];
@@ -2415,10 +1686,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
+        border: Border.all(color: AppColors.surfaceCanvas),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A000000),
+            color: AppColors.shadowFaint,
             blurRadius: 3,
             offset: Offset(0, 1),
           ),
@@ -2440,20 +1711,20 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               : '${ApiService.baseUrl.replaceAll('/api', '')}/${imageUrl.startsWith('/') ? imageUrl.substring(1) : imageUrl}',
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => Container(
-                            color: const Color(0xFFE2E8F0),
+                            color: AppColors.border,
                             child: const Icon(
                               LucideIcons.image,
                               size: 20,
-                              color: Color(0xFF94A3B8),
+                              color: AppColors.neutralSubtle,
                             ),
                           ),
                         )
                       : Container(
-                          color: const Color(0xFFE2E8F0),
+                          color: AppColors.border,
                           child: const Icon(
                             LucideIcons.image,
                             size: 20,
-                            color: Color(0xFF94A3B8),
+                            color: AppColors.neutralSubtle,
                           ),
                         ),
                 ),
@@ -2474,8 +1745,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       LucideIcons.heart,
                       size: 13,
                       color: isWishlisted
-                          ? const Color(0xFFEF4444)
-                          : const Color(0xFF64748B),
+                          ? AppColors.error
+                          : AppColors.neutralMuted,
                     ),
                   ),
                 ),
@@ -2487,7 +1758,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 3.5, vertical: 1.5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF047857).withValues(alpha: 0.9),
+                    color: AppColors.primaryDark.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(3),
                   ),
                   child: Text(
@@ -2518,9 +1789,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             const EdgeInsets.symmetric(horizontal: 3.5, vertical: 1),
                         margin: const EdgeInsets.only(bottom: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
+                          color: AppColors.primaryTint,
                           borderRadius: BorderRadius.circular(3),
-                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                          border: Border.all(color: AppColors.primaryBorder),
                         ),
                         child: Text(
                           'Bebas Ongkir',
@@ -2540,7 +1811,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12.0,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.neutral,
                           height: 1.25,
                         ),
                       ),
@@ -2551,7 +1822,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         const Icon(
                           LucideIcons.mapPin,
                           size: 9.5,
-                          color: Color(0xFF94A3B8),
+                          color: AppColors.neutralSubtle,
                         ),
                         const SizedBox(width: 2.5),
                         Expanded(
@@ -2561,7 +1832,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: 9.0,
-                              color: const Color(0xFF64748B),
+                              color: AppColors.neutralMuted,
                             ),
                           ),
                         ),
@@ -2592,7 +1863,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                       style: GoogleFonts.inter(
                                         fontSize: 13.0,
                                         fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF028A0B),
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                   ),
@@ -2627,7 +1898,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 8.5,
                                     decoration: TextDecoration.lineThrough,
-                                    color: const Color(0xFF94A3B8),
+                                    color: AppColors.neutralSubtle,
                                   ),
                                 ),
                               Text(
@@ -2643,7 +1914,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                       : FontWeight.w400,
                                   color: isWholesaleEnabled
                                       ? AppColors.primaryDark
-                                      : const Color(0xFF94A3B8),
+                                      : AppColors.neutralSubtle,
                                 ),
                               ),
                             ],
@@ -2673,7 +1944,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       decoration: const BoxDecoration(
                         border: Border(
                           top: BorderSide(
-                            color: Color(0xFFF1F5F9),
+                            color: AppColors.surfaceCanvas,
                             width: 1,
                           ),
                         ),
@@ -2687,7 +1958,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               const Icon(
                                 LucideIcons.star,
                                 size: 9.5,
-                                color: Color(0xFFF59E0B),
+                                color: AppColors.tertiary,
                               ),
                               const SizedBox(width: 2),
                               Text(
@@ -2695,7 +1966,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF1F2937),
+                                  color: AppColors.neutral,
                                 ),
                               ),
                             ],
@@ -2707,7 +1978,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
                                 fontSize: 8.5,
-                                color: const Color(0xFF64748B),
+                                color: AppColors.neutralMuted,
                               ),
                             ),
                           ),
@@ -2715,66 +1986,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       ),
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTrustGuaranteeBanner() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFECFDF5),
-            Color(0xFFF0FDF4),
-            Color(0xFFF0FDFA),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFA7F3D0)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              LucideIcons.checkCircle2,
-              size: 18,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Jaminan Segar 100%',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF065F46),
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  'Sayur layu saat sampai? Foto dan dapatkan penggantian instan tanpa ribet.',
-                  style: GoogleFonts.inter(
-                    fontSize: 9.5,
-                    color: const Color(0xFF047857),
-                    height: 1.2,
-                  ),
                 ),
               ],
             ),
@@ -2813,77 +2024,86 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         color: Colors.white,
         border: Border(
           top: BorderSide(
-            color: Color(0xFFE2E8F0),
+            color: AppColors.border,
             width: 1,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Color(0x0D000000),
+            color: AppColors.shadowFaint,
             blurRadius: 6,
             offset: Offset(0, -1),
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(navItems.length, (index) {
-          final item = navItems[index];
-          final isActive = _currentBottomNavIndex == index;
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(navItems.length, (index) {
+              final item = navItems[index];
+              final isActive = _currentBottomNavIndex == index;
 
-          return InkWell(
-            onTap: () {
-              setState(() {
-                _currentBottomNavIndex = index;
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(
-                        (isActive ? item['activeIcon'] : item['icon']) as IconData,
-                        size: 20,
-                        color: isActive
-                            ? AppColors.primary
-                            : const Color(0xFF94A3B8),
-                      ),
-                      if (isActive)
-                        Positioned(
-                          top: -1,
-                          right: -3,
-                          child: Container(
-                            width: 5,
-                            height: 5,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
+              return Expanded(
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _currentBottomNavIndex = index;
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(
+                              (isActive ? item['activeIcon'] : item['icon']) as IconData,
+                              size: 20,
+                              color: isActive
+                                  ? AppColors.primary
+                                  : AppColors.neutralSubtle,
                             ),
+                            if (isActive)
+                              Positioned(
+                                top: -1,
+                                right: -3,
+                                child: Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item['label'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.0,
+                            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                            color: isActive
+                                ? AppColors.primary
+                                : AppColors.neutralSubtle,
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    item['label'] as String,
-                    style: GoogleFonts.inter(
-                      fontSize: 10.0,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isActive
-                          ? AppColors.primary
-                          : const Color(0xFF94A3B8),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          );
-        }),
+                ),
+              );
+            }),
+          ),
+        ),
       ),
     );
   }

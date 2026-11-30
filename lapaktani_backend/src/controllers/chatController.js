@@ -1,12 +1,14 @@
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
+const chatRealtimeHub = require('../utils/chatRealtimeHub');
 
 const ROLE_ID_MAP = {
   1: 'petani',
   2: 'penyuluh',
   3: 'admin',
   4: 'pembeli',
-  5: 'dinas'
+  5: 'dinas',
+  6: 'superadmin'
 };
 
 function normalizeUserRow(u) {
@@ -32,6 +34,39 @@ function parseMetadata(raw) {
   }
 }
 
+async function getConversationParticipantIds(conversationId) {
+  const [rows] = await pool.query(
+    'SELECT user_id FROM chat_participants WHERE conversation_id = ?',
+    [conversationId]
+  );
+  return rows.map((r) => r.user_id);
+}
+
+async function getUserPeerIds(userId) {
+  const [rows] = await pool.query(
+    `SELECT DISTINCT cp2.user_id
+     FROM chat_participants cp1
+     JOIN chat_participants cp2 ON cp1.conversation_id = cp2.conversation_id
+     WHERE cp1.user_id = ? AND cp2.user_id != ?`,
+    [userId, userId]
+  );
+  return rows.map((r) => r.user_id);
+}
+
+function formatMessageRow(row) {
+  return {
+    id: row.id,
+    conversation_id: row.conversation_id,
+    sender_id: row.sender_id,
+    sender_name: row.sender_name || 'Pengguna LapakTani',
+    sender_role: ROLE_ID_MAP[Number(row.sender_role_id)] || row.sender_role || 'petani',
+    message_type: row.message_type,
+    body: row.body,
+    metadata: parseMetadata(row.metadata_json),
+    created_at: row.created_at
+  };
+}
+
 async function enrichConversation(conversationId, currentUserId) {
   const [convRows] = await pool.query('SELECT * FROM chat_conversations WHERE id = ? LIMIT 1', [conversationId]);
   if (!convRows.length) return null;
@@ -48,6 +83,7 @@ async function enrichConversation(conversationId, currentUserId) {
   const participants = partRows.map(normalizeUserRow);
   const myPart = partRows.find((p) => p.id === currentUserId);
   const otherParticipant = participants.find((p) => p.id !== currentUserId) || participants[0] || null;
+  const otherPartRow = partRows.find((p) => p.id !== currentUserId) || null;
 
   const [lastMsgRows] = await pool.query(
     `SELECT m.*, u.full_name AS sender_name, u.role_id AS sender_role_id, u.role AS sender_role
@@ -86,6 +122,8 @@ async function enrichConversation(conversationId, currentUserId) {
     ...conv,
     participants,
     other_participant: otherParticipant,
+    other_last_read_at: otherPartRow?.last_read_at || null,
+    other_online: otherParticipant ? chatRealtimeHub.isUserOnline(otherParticipant.id) : false,
     last_message: lastMsg,
     unread_count: unreadCount
   };
@@ -113,11 +151,16 @@ const getConversations = async (req, res) => {
     }
 
     const [convIds] = await pool.query(
-      `SELECT cc.id
+      `SELECT cc.id,
+              COALESCE(
+                (SELECT MAX(m.created_at) FROM chat_messages m WHERE m.conversation_id = cc.id),
+                cc.updated_at,
+                cc.created_at
+              ) AS last_activity_at
        FROM chat_conversations cc
        JOIN chat_participants cp ON cc.id = cp.conversation_id
        WHERE ${conditions.join(' AND ')}
-       ORDER BY cc.updated_at DESC`,
+       ORDER BY last_activity_at DESC, cc.updated_at DESC`,
       params
     );
 
@@ -150,6 +193,8 @@ const getContacts = async (req, res) => {
   try {
     const userId = req.user.id;
     const callerRole = ROLE_ID_MAP[Number(req.user.role_id)] || String(req.user.role || 'petani').toLowerCase();
+    const search = String(req.query.search || req.query.q || '').trim().toLowerCase();
+    const roleFilter = String(req.query.role || '').trim().toLowerCase();
 
     let callerVillageId = null;
     try {
@@ -169,8 +214,8 @@ const getContacts = async (req, res) => {
       LEFT JOIN user_profiles up ON u.id = up.user_id
       LEFT JOIN villages v ON up.village_id = v.id
       WHERE u.id != ?
-        AND (u.is_verified = 1 OR u.role_id IN (2, 3, 4, 5) OR u.role IN ('penyuluh', 'admin', 'pembeli', 'dinas'))
-        AND (u.role_id IN (1, 2, 3, 4, 5) OR u.role IN ('petani', 'penyuluh', 'admin', 'pembeli', 'dinas'))
+        AND (u.is_verified = 1 OR u.role_id IN (2, 3, 4, 5, 6) OR u.role IN ('penyuluh', 'admin', 'pembeli', 'dinas', 'superadmin'))
+        AND (u.role_id IN (1, 2, 3, 4, 5, 6) OR u.role IN ('petani', 'penyuluh', 'admin', 'pembeli', 'dinas', 'superadmin'))
     `;
     const params = [userId];
 
@@ -183,6 +228,32 @@ const getContacts = async (req, res) => {
         )
       `;
       params.push(callerVillageId);
+    }
+
+    const roleIdMapReverse = {
+      petani: 1,
+      penyuluh: 2,
+      admin: 3,
+      pembeli: 4,
+      dinas: 5,
+      superadmin: 6,
+    };
+    if (roleFilter && roleIdMapReverse[roleFilter]) {
+      querySql += ' AND (u.role_id = ? OR LOWER(u.role) = ?)';
+      params.push(roleIdMapReverse[roleFilter], roleFilter);
+    }
+
+    if (search.length > 0) {
+      const pattern = `%${search}%`;
+      querySql += `
+        AND (
+          LOWER(COALESCE(u.full_name, '')) LIKE ?
+          OR LOWER(COALESCE(u.email, '')) LIKE ?
+          OR LOWER(COALESCE(v.name, '')) LIKE ?
+          OR LOWER(COALESCE(u.role, '')) LIKE ?
+        )
+      `;
+      params.push(pattern, pattern, pattern, pattern);
     }
 
     querySql += `
@@ -201,7 +272,10 @@ const getContacts = async (req, res) => {
     return res.status(200).json({
       success: true,
       count: rows.length,
-      data: rows.map(normalizeUserRow)
+      data: rows.map((row) => ({
+        ...normalizeUserRow(row),
+        online: chatRealtimeHub.isUserOnline(row.id),
+      }))
     });
   } catch (error) {
     console.error('[CHAT] Error fetching contacts:', error.message);
@@ -258,6 +332,8 @@ const openDirectConversation = async (req, res) => {
       let roleFilter = "u.role = 'penyuluh' OR u.role_id = 2";
       if (r === 'dinas' || r === 'pemerintah' || r === 'disperta') {
         roleFilter = "u.role = 'dinas' OR u.role_id = 5";
+      } else if (r === 'superadmin') {
+        roleFilter = "u.role = 'superadmin' OR u.role_id = 6";
       } else if (r === 'admin' || r === 'poktan' || r === 'ketua poktan' || r === 'toko') {
         roleFilter = "u.role = 'admin' OR u.role_id = 3";
       } else if (r === 'petani') {
@@ -312,7 +388,7 @@ const openDirectConversation = async (req, res) => {
     if (wantsOrderConv && !['pembeli', 'admin'].includes(callerRole)) {
       return res.status(403).json({
         success: false,
-        message: 'Chat penjualan (ORDER) hanya tersedia untuk Pembeli dan Admin Toko.'
+        message: 'Chat penjualan (ORDER) hanya tersedia untuk Pembeli dan Penjual.'
       });
     }
 
@@ -380,11 +456,12 @@ const openDirectConversation = async (req, res) => {
       const msgType = allowedTypes.includes(String(message_type).toUpperCase())
         ? String(message_type).toUpperCase()
         : 'TEXT';
+      const initMsgId = `msg-${uuidv4().slice(0, 12)}`;
       await pool.query(
         `INSERT INTO chat_messages (id, conversation_id, sender_id, message_type, body, metadata_json)
          VALUES (?, ?, ?, ?, ?, ?)`,
         [
-          `msg-${uuidv4().slice(0, 12)}`,
+          initMsgId,
           conversationId,
           currentUserId,
           msgType,
@@ -393,6 +470,20 @@ const openDirectConversation = async (req, res) => {
         ]
       );
       await pool.query('UPDATE chat_conversations SET updated_at = NOW() WHERE id = ?', [conversationId]);
+
+      try {
+        const [createdInit] = await pool.query(
+          `SELECT m.*, u.full_name AS sender_name, u.role_id AS sender_role_id, u.role AS sender_role
+           FROM chat_messages m
+           LEFT JOIN users u ON m.sender_id = u.id
+           WHERE m.id = ? LIMIT 1`,
+          [initMsgId]
+        );
+        if (createdInit[0]) {
+          const partIds = await getConversationParticipantIds(conversationId);
+          chatRealtimeHub.emitNewMessage(partIds, formatMessageRow(createdInit[0]));
+        }
+      } catch (_) {}
     }
 
     const enriched = await enrichConversation(conversationId, currentUserId);
@@ -435,7 +526,7 @@ const getConversationMessages = async (req, res) => {
     if (memberRows[0].type === 'ORDER' && !['pembeli', 'admin'].includes(callerRole)) {
       return res.status(403).json({
         success: false,
-        message: 'Chat penjualan hanya dapat diakses oleh Pembeli dan Admin Toko.'
+        message: 'Chat penjualan hanya dapat diakses oleh Pembeli dan Penjual.'
       });
     }
 
@@ -443,6 +534,19 @@ const getConversationMessages = async (req, res) => {
       'UPDATE chat_participants SET last_read_at = NOW() WHERE conversation_id = ? AND user_id = ?',
       [id, userId]
     );
+
+    const [otherRows] = await pool.query(
+      'SELECT user_id, last_read_at FROM chat_participants WHERE conversation_id = ? AND user_id != ? LIMIT 1',
+      [id, userId]
+    );
+    const otherPart = otherRows[0] || null;
+    if (otherPart) {
+      chatRealtimeHub.emitReadReceipt([otherPart.user_id], {
+        conversation_id: id,
+        reader_id: userId,
+        read_at: new Date().toISOString()
+      });
+    }
 
     const [rows] = await pool.query(
       `SELECT m.*, u.full_name AS sender_name, u.role_id AS sender_role_id, u.role AS sender_role
@@ -453,21 +557,13 @@ const getConversationMessages = async (req, res) => {
       [id]
     );
 
-    const messages = rows.map((row) => ({
-      id: row.id,
-      conversation_id: row.conversation_id,
-      sender_id: row.sender_id,
-      sender_name: row.sender_name || 'Pengguna LapakTani',
-      sender_role: ROLE_ID_MAP[Number(row.sender_role_id)] || row.sender_role || 'petani',
-      message_type: row.message_type,
-      body: row.body,
-      metadata: parseMetadata(row.metadata_json),
-      created_at: row.created_at
-    }));
+    const messages = rows.map(formatMessageRow);
 
     return res.status(200).json({
       success: true,
       count: messages.length,
+      other_last_read_at: otherPart?.last_read_at || null,
+      other_online: otherPart ? chatRealtimeHub.isUserOnline(otherPart.user_id) : false,
       data: messages
     });
   } catch (error) {
@@ -534,19 +630,19 @@ const sendMessage = async (req, res) => {
     );
 
     const row = created[0];
+    const messagePayload = {
+      ...formatMessageRow(row),
+      sender_name: row.sender_name || 'Anda'
+    };
+
+    try {
+      const partIds = await getConversationParticipantIds(id);
+      chatRealtimeHub.emitNewMessage(partIds, messagePayload);
+    } catch (_) {}
+
     return res.status(201).json({
       success: true,
-      data: {
-        id: row.id,
-        conversation_id: row.conversation_id,
-        sender_id: row.sender_id,
-        sender_name: row.sender_name || 'Anda',
-        sender_role: ROLE_ID_MAP[Number(row.sender_role_id)] || row.sender_role || 'petani',
-        message_type: row.message_type,
-        body: row.body,
-        metadata: parseMetadata(row.metadata_json),
-        created_at: row.created_at
-      }
+      data: messagePayload
     });
   } catch (error) {
     console.error('[CHAT] Error sending message:', error.message);
@@ -557,10 +653,167 @@ const sendMessage = async (req, res) => {
   }
 };
 
+/**
+ * GET /api/chat/stream
+ * Server-Sent Events (SSE) stream for WhatsApp-style real-time messages, read receipts, typing, and presence.
+ */
+const streamEvents = async (req, res) => {
+  const userId = req.user.id;
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const becameOnline = chatRealtimeHub.addClient(userId, res);
+
+  res.write(
+    chatRealtimeHub.formatSseEvent('chat:connected', {
+      user_id: userId,
+      online_user_ids: chatRealtimeHub.getOnlineUserIds(),
+      server_time: new Date().toISOString()
+    })
+  );
+
+  if (becameOnline) {
+    getUserPeerIds(userId)
+      .then((peerIds) => {
+        if (peerIds.length > 0) {
+          chatRealtimeHub.emitPresence(peerIds, {
+            user_id: userId,
+            online: true,
+            last_seen: new Date().toISOString()
+          });
+        }
+      })
+      .catch(() => {});
+  }
+
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded && !res.destroyed) {
+      res.write(': heartbeat\n\n');
+    }
+  }, 25000);
+  heartbeat.unref?.();
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    const becameOffline = chatRealtimeHub.removeClient(userId, res);
+    if (becameOffline) {
+      getUserPeerIds(userId)
+        .then((peerIds) => {
+          if (peerIds.length > 0) {
+            chatRealtimeHub.emitPresence(peerIds, {
+              user_id: userId,
+              online: false,
+              last_seen: new Date().toISOString()
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  });
+};
+
+/**
+ * POST /api/chat/conversations/:id/read
+ */
+const markConversationRead = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { id } = req.params;
+
+    const partIds = await getConversationParticipantIds(id);
+    if (!partIds.some((pid) => String(pid) === String(userId))) {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda bukan peserta dalam percakapan ini.'
+      });
+    }
+
+    await pool.query(
+      'UPDATE chat_participants SET last_read_at = NOW() WHERE conversation_id = ? AND user_id = ?',
+      [id, userId]
+    );
+
+    const readAt = new Date().toISOString();
+    chatRealtimeHub.emitReadReceipt(partIds, {
+      conversation_id: id,
+      reader_id: userId,
+      read_at: readAt
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        conversation_id: id,
+        reader_id: userId,
+        read_at: readAt
+      }
+    });
+  } catch (error) {
+    console.error('[CHAT] Error marking conversation read:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal memperbarui status baca.'
+    });
+  }
+};
+
+/**
+ * POST /api/chat/conversations/:id/typing
+ */
+const sendTyping = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { id } = req.params;
+    const isTyping = Boolean(req.body?.is_typing);
+
+    const [parts] = await pool.query(
+      `SELECT cp.user_id, u.full_name, u.email
+       FROM chat_participants cp
+       LEFT JOIN users u ON cp.user_id = u.id
+       WHERE cp.conversation_id = ?`,
+      [id]
+    );
+
+    const me = parts.find((p) => String(p.user_id) === String(userId));
+    if (!me) {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda tidak memiliki akses ke percakapan ini.'
+      });
+    }
+
+    const otherIds = parts
+      .filter((p) => String(p.user_id) !== String(userId))
+      .map((p) => p.user_id);
+
+    chatRealtimeHub.emitTyping(otherIds, {
+      conversation_id: id,
+      user_id: userId,
+      user_name: me.full_name || me.email || 'Pengguna LapakTani',
+      is_typing: isTyping
+    });
+
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error('[CHAT] Error sending typing indicator:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal mengirim status mengetik.'
+    });
+  }
+};
+
 module.exports = {
   getConversations,
   getContacts,
   openDirectConversation,
   getConversationMessages,
-  sendMessage
+  sendMessage,
+  streamEvents,
+  markConversationRead,
+  sendTyping
 };

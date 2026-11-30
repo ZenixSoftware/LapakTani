@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -24,35 +25,158 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   bool _isLoading = true;
   bool _isSending = false;
+  bool _otherOnline = false;
+  bool _isOtherTyping = false;
+  DateTime? _otherLastReadAt;
   List<ChatMessageModel> _messages = [];
+
+  StreamSubscription<ChatRealtimeEvent>? _realtimeSub;
+  Timer? _otherTypingResetTimer;
+  Timer? _idleTypingTimer;
+  DateTime? _lastTypingSentAt;
+  bool _sentTyping = false;
 
   String get _currentUserId => AuthRepository().currentUser?.id ?? '';
 
   @override
   void initState() {
     super.initState();
+    final otherId = widget.conversation.otherParticipant?.id ?? '';
+    _otherOnline = widget.conversation.otherOnline ||
+        (otherId.isNotEmpty && _chatService.onlineUserIds.contains(otherId));
+    _otherLastReadAt = widget.conversation.otherLastReadAt;
+
+    _chatService.retainRealtime();
+    _realtimeSub = _chatService.realtimeEvents.listen(_handleRealtimeEvent);
     _loadMessages();
   }
 
   @override
   void dispose() {
+    _realtimeSub?.cancel();
+    _otherTypingResetTimer?.cancel();
+    _idleTypingTimer?.cancel();
+    if (_sentTyping) {
+      _chatService.sendTyping(widget.conversation.id, false);
+    }
+    _chatService.releaseRealtime();
     _msgCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadMessages() async {
-    setState(() => _isLoading = true);
-    try {
-      final list = await _chatService.fetchMessages(widget.conversation.id);
-      if (!mounted) return;
+  void _handleRealtimeEvent(ChatRealtimeEvent event) {
+    if (!mounted) return;
+    final convId = widget.conversation.id;
+    final otherId = widget.conversation.otherParticipant?.id ?? '';
+
+    if (event.type == 'chat:connected') {
+      if (otherId.isNotEmpty) {
+        setState(() {
+          _otherOnline = _chatService.onlineUserIds.contains(otherId);
+        });
+      }
+      _loadMessages(silent: true);
+      return;
+    }
+
+    if (event.type == 'chat:presence') {
+      final uid = (event.data['user_id'] ?? '').toString();
+      if (uid.isNotEmpty && uid == otherId) {
+        setState(() {
+          _otherOnline = event.data['online'] == true;
+        });
+      }
+      return;
+    }
+
+    if (event.type == 'chat:typing') {
+      final eventConvId = (event.data['conversation_id'] ?? '').toString();
+      final uid = (event.data['user_id'] ?? '').toString();
+      if (eventConvId != convId || uid == _currentUserId) return;
+
+      final isTyping = event.data['is_typing'] == true;
+      _otherTypingResetTimer?.cancel();
+      setState(() => _isOtherTyping = isTyping);
+      if (isTyping) {
+        _otherTypingResetTimer = Timer(const Duration(milliseconds: 3500), () {
+          if (mounted) {
+            setState(() => _isOtherTyping = false);
+          }
+        });
+      }
+      return;
+    }
+
+    if (event.type == 'chat:read') {
+      final eventConvId = (event.data['conversation_id'] ?? '').toString();
+      final readerId = (event.data['reader_id'] ?? '').toString();
+      if (eventConvId != convId || readerId == _currentUserId) return;
+      final parsed = event.data['read_at'] != null
+          ? DateTime.tryParse(event.data['read_at'].toString())
+          : DateTime.now();
+      if (parsed != null) {
+        setState(() => _otherLastReadAt = parsed);
+      }
+      return;
+    }
+
+    if (event.type == 'chat:message') {
+      final rawMsg = event.data['message'];
+      if (rawMsg is! Map) return;
+      final incoming = ChatMessageModel.fromJson(
+        Map<String, dynamic>.from(rawMsg),
+      );
+      if (incoming.conversationId != convId) return;
+
+      if (_messages.any((m) => m.id == incoming.id)) return;
+
+      final tempIdx = _messages.indexWhere(
+        (m) =>
+            m.id.startsWith('temp-') &&
+            m.senderId == incoming.senderId &&
+            m.body == incoming.body,
+      );
+
       setState(() {
-        _messages = list;
-        _isLoading = false;
+        if (incoming.senderId != _currentUserId) {
+          _isOtherTyping = false;
+        }
+        if (tempIdx != -1) {
+          _messages[tempIdx] = incoming;
+        } else {
+          _messages.add(incoming);
+        }
       });
       _scrollToBottom();
+
+      if (incoming.senderId != _currentUserId) {
+        _chatService.markConversationRead(convId);
+      }
+    }
+  }
+
+  Future<void> _loadMessages({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
+    try {
+      final res =
+          await _chatService.fetchMessagesWithMeta(widget.conversation.id);
+      if (!mounted) return;
+      setState(() {
+        _messages = res.messages;
+        if (res.otherLastReadAt != null) {
+          _otherLastReadAt = res.otherLastReadAt;
+        }
+        _otherOnline = res.otherOnline || _otherOnline;
+        _isLoading = false;
+      });
+      if (!silent) {
+        _scrollToBottom();
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _isLoading = false);
       }
     }
@@ -70,12 +194,65 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     });
   }
 
+  void _onDraftChanged(String value) {
+    final trimmed = value.trim();
+    final convId = widget.conversation.id;
+    final now = DateTime.now();
+
+    if (trimmed.isNotEmpty) {
+      if (_lastTypingSentAt == null ||
+          now.difference(_lastTypingSentAt!).inMilliseconds > 2400) {
+        _lastTypingSentAt = now;
+        _sentTyping = true;
+        _chatService.sendTyping(convId, true);
+      }
+      _idleTypingTimer?.cancel();
+      _idleTypingTimer = Timer(const Duration(seconds: 2), () {
+        if (_sentTyping) {
+          _sentTyping = false;
+          _chatService.sendTyping(convId, false);
+        }
+      });
+    } else {
+      _idleTypingTimer?.cancel();
+      if (_sentTyping) {
+        _sentTyping = false;
+        _chatService.sendTyping(convId, false);
+      }
+    }
+  }
+
   Future<void> _handleSend([String? presetText]) async {
     final text = (presetText ?? _msgCtrl.text).trim();
     if (text.isEmpty || _isSending) return;
 
     if (presetText == null) _msgCtrl.clear();
-    setState(() => _isSending = true);
+    _idleTypingTimer?.cancel();
+    if (_sentTyping) {
+      _sentTyping = false;
+      _chatService.sendTyping(widget.conversation.id, false);
+    }
+
+    final currentUser = AuthRepository().currentUser;
+    final tempId = 'temp-${DateTime.now().microsecondsSinceEpoch}';
+    final optimistic = ChatMessageModel(
+      id: tempId,
+      conversationId: widget.conversation.id,
+      senderId: _currentUserId,
+      senderName: currentUser?.fullName ?? 'Anda',
+      senderRole: currentUser?.role ?? 'petani',
+      messageType: 'TEXT',
+      body: text,
+      createdAt: DateTime.now(),
+      deliveryStatus: 'sending',
+    );
+
+    setState(() {
+      _isSending = true;
+      _messages.add(optimistic);
+    });
+    _scrollToBottom();
+
     try {
       final created = await _chatService.sendMessage(
         widget.conversation.id,
@@ -83,13 +260,29 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _messages.add(created);
+        final alreadyAdded = _messages.any((m) => m.id == created.id);
+        if (alreadyAdded) {
+          _messages.removeWhere((m) => m.id == tempId);
+        } else {
+          final idx = _messages.indexWhere((m) => m.id == tempId);
+          if (idx != -1) {
+            _messages[idx] = created;
+          } else {
+            _messages.add(created);
+          }
+        }
         _isSending = false;
       });
       _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isSending = false);
+      setState(() {
+        _isSending = false;
+        final idx = _messages.indexWhere((m) => m.id == tempId);
+        if (idx != -1) {
+          _messages[idx] = _messages[idx].copyWith(deliveryStatus: 'failed');
+        }
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal mengirim pesan: $e'),
@@ -101,25 +294,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final other = widget.conversation.otherParticipant;
-    final quickReplies = widget.conversation.isOrderChat
-        ? [
-            'Halo, bagaimana status pengemasan pesanan ini?',
-            'Apakah jadwal kirim hari ini sesuai estimasi?',
-            'Terima kasih, pesanan sudah kami terima!',
-          ]
-        : [
-            'Mohon arahan penanganan lahan dari Penyuluh BPP',
-            'Apakah dosis NPK dan irigasi sudah sesuai?',
-            'Siap kami tindak lanjuti di lapangan!',
-          ];
+    final subtitleText = _isOtherTyping
+        ? 'Sedang mengetik...'
+        : (_otherOnline ? 'Online' : 'Offline');
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surfaceCanvas,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceCard,
+        foregroundColor: AppColors.neutral,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: const Border(
+          bottom: BorderSide(color: AppColors.border, width: 1),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -130,31 +319,40 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: AppColors.neutral,
               ),
             ),
-            Text(
-              other != null
-                  ? '${other.roleLabel} • ${other.email}'
-                  : (widget.conversation.isOrderChat
-                      ? 'Ruang Koordinasi Pesanan'
-                      : 'Direct Message'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
+            Row(
+              children: [
+                if (_isOtherTyping || _otherOnline)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.only(right: 5),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                Expanded(
+                  child: Text(
+                    subtitleText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight:
+                          _isOtherTyping ? FontWeight.w700 : FontWeight.w500,
+                      color: _isOtherTyping || _otherOnline
+                          ? AppColors.primary
+                          : AppColors.neutralMuted,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            onPressed: _loadMessages,
-            icon: const Icon(LucideIcons.refreshCw, size: 18),
-            tooltip: 'Perbarui Pesan',
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -168,11 +366,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(
-                            'Belum ada pesan di ruang obrolan ini.\nGunakan kolom di bawah untuk memulai diskusi.',
+                            'Belum ada pesan. Mulai percakapan di bawah.',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 12.5,
-                              color: AppColors.textMuted,
+                              color: AppColors.neutralMuted,
                             ),
                           ),
                         ),
@@ -183,36 +381,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         itemCount: _messages.length,
                         itemBuilder: (ctx, idx) => _buildBubble(_messages[idx]),
                       ),
-          ),
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: quickReplies
-                    .map(
-                      (q) => Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ActionChip(
-                          label: Text(
-                            q,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10.5,
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                          backgroundColor: AppColors.surfaceSoft,
-                          side: const BorderSide(
-                            color: AppColors.surfaceSoftBorder,
-                          ),
-                          onPressed: () => _handleSend(q),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
           ),
           SafeArea(
             top: false,
@@ -230,6 +398,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       minLines: 1,
                       maxLines: 3,
                       textInputAction: TextInputAction.send,
+                      onChanged: _onDraftChanged,
                       onSubmitted: (_) => _handleSend(),
                       decoration: InputDecoration(
                         hintText: 'Tulis pesan atau konfirmasi...',
@@ -282,6 +451,25 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildOutgoingTick(ChatMessageModel msg) {
+    if (msg.deliveryStatus == 'sending') {
+      return const Icon(Icons.access_time_rounded, size: 13, color: Colors.white60);
+    }
+    if (msg.deliveryStatus == 'failed') {
+      return const Icon(Icons.error_outline_rounded, size: 13, color: AppColors.tertiary);
+    }
+    final isRead = _otherLastReadAt != null &&
+        msg.createdAt != null &&
+        !msg.createdAt!.isAfter(_otherLastReadAt!);
+    if (isRead) {
+      return const Icon(Icons.done_all_rounded, size: 14, color: Colors.white);
+    }
+    if (_otherOnline) {
+      return const Icon(Icons.done_all_rounded, size: 14, color: Colors.white60);
+    }
+    return const Icon(Icons.done_rounded, size: 14, color: Colors.white60);
   }
 
   Widget _buildBubble(ChatMessageModel msg) {
@@ -526,14 +714,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 color: isMe ? Colors.white : AppColors.textPrimary,
               ),
             ),
-            if (timeStr.isNotEmpty) ...[
+            if (timeStr.isNotEmpty || isMe) ...[
               const SizedBox(height: 4),
-              Text(
-                timeStr,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 9.5,
-                  color: isMe ? Colors.white70 : AppColors.textMuted,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (timeStr.isNotEmpty)
+                    Text(
+                      timeStr,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 9.5,
+                        color: isMe ? Colors.white70 : AppColors.textMuted,
+                      ),
+                    ),
+                  if (isMe) ...[
+                    const SizedBox(width: 4),
+                    _buildOutgoingTick(msg),
+                  ],
+                ],
               ),
             ],
           ],

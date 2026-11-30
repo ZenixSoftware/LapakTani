@@ -159,7 +159,7 @@ const createHarvestPool = async (req, res) => {
       image_url,
       notes,
       mitra_name
-    } = req.body;
+    } = req.body || {};
 
     if (!commodity_name || !total_quota_kg || !price_per_kg || !target_harvest_date) {
       return res.status(400).json({
@@ -355,10 +355,19 @@ const spilloverToRetail = async (req, res) => {
  * Buyer takes wholesale quota from open harvest pool
  */
 const takeQuota = async (req, res) => {
+  if (req.user && (String(req.user.role || '').toLowerCase() === 'admin' || Number(req.user.role_id || 0) === 3)) {
+    return res.status(403).json({
+      success: false,
+      code: 'SELLER_CANNOT_BUY',
+      message: 'Akun Penjual tidak dapat melakukan pembelian. Silakan beralih ke akun Pembeli.'
+    });
+  }
   await ensureTables();
-  const poolId = req.params.id || req.body.pool_id;
-  const { quantity_kg, buyer_name } = req.body;
+  const body = req.body || {};
+  const poolId = req.params.id || body.pool_id;
+  const { quantity_kg, buyer_name } = body;
 
+  let connection;
   try {
     const qtyNum = parseFloat(quantity_kg);
     if (!poolId || isNaN(qtyNum) || qtyNum <= 0) {
@@ -368,12 +377,16 @@ const takeQuota = async (req, res) => {
       });
     }
 
-    const [pools] = await pool.query(
-      'SELECT * FROM b2b_harvest_pools WHERE id = ? LIMIT 1',
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    const [pools] = await connection.query(
+      'SELECT * FROM b2b_harvest_pools WHERE id = ? LIMIT 1 FOR UPDATE',
       [poolId]
     );
 
     if (pools.length === 0) {
+      await connection.rollback();
       return res.status(404).json({
         success: false,
         message: 'Penawaran partai panen B2B tidak ditemukan.'
@@ -384,6 +397,7 @@ const takeQuota = async (req, res) => {
     const currentRemaining = parseFloat(poolData.remaining_quota_kg || 0);
 
     if (poolData.status !== 'open') {
+      await connection.rollback();
       return res.status(400).json({
         success: false,
         message: 'Penawaran bursa partai ini sudah tidak menerima pemesanan kuota.'
@@ -391,28 +405,29 @@ const takeQuota = async (req, res) => {
     }
 
     if (qtyNum > currentRemaining) {
+      await connection.rollback();
       return res.status(400).json({
         success: false,
         message: `Jumlah kuota melebihi sisa yang tersedia (${currentRemaining} kg tersisa).`
       });
     }
 
-    const newRemaining = currentRemaining - qtyNum;
-    const newAllocated = parseFloat(poolData.allocated_quota_kg || 0) + qtyNum;
+    const newRemaining = Number((currentRemaining - qtyNum).toFixed(2));
+    const newAllocated = Number((parseFloat(poolData.allocated_quota_kg || 0) + qtyNum).toFixed(2));
     const newStatus = newRemaining <= 0.01 ? 'closed' : 'open';
 
-    await pool.query(`
+    await connection.query(`
       UPDATE b2b_harvest_pools 
       SET remaining_quota_kg = ?, allocated_quota_kg = ?, status = ?
       WHERE id = ?
     `, [newRemaining, newAllocated, newStatus, poolId]);
 
     const allocationId = `alloc-${uuidv4().substring(0, 8)}`;
-    const effectiveBuyerName = buyer_name || (req.user ? (req.user.fullName || req.user.email) : 'Pembeli Grosir B2B');
+    const effectiveBuyerName = buyer_name || (req.user ? (req.user.fullName || req.user.full_name || req.user.email) : 'Pembeli Grosir B2B');
     const effectiveBuyerId = req.user ? req.user.id : 'guest-buyer';
     const totalAmount = qtyNum * parseFloat(poolData.price_per_kg || 0);
 
-    await pool.query(`
+    await connection.query(`
       INSERT INTO b2b_quota_allocations 
         (id, pool_id, buyer_id, buyer_name, taken_kg, price_per_kg, total_amount, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed')
@@ -425,6 +440,8 @@ const takeQuota = async (req, res) => {
       parseFloat(poolData.price_per_kg || 0),
       totalAmount
     ]);
+
+    await connection.commit();
 
     return res.status(200).json({
       success: true,
@@ -441,11 +458,14 @@ const takeQuota = async (req, res) => {
       }
     });
   } catch (error) {
+    if (connection) await connection.rollback().catch(() => {});
     console.error('[B2B_POOL] Take quota error:', error.message);
     return res.status(500).json({
       success: false,
       message: 'Gagal mengambil kuota partai panen.'
     });
+  } finally {
+    if (connection) connection.release();
   }
 };
 

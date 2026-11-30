@@ -23,6 +23,7 @@ const chatRoutes = require('./src/routes/chat');
 const petaniRoutes = require('./src/routes/petani');
 const dinasRoutes = require('./src/routes/dinas');
 const storeRoutes = require('./src/routes/store');
+const superadminRoutes = require('./src/routes/superadmin');
 const {
   optionalVerifyToken,
   signUserToken,
@@ -47,6 +48,7 @@ const {
 const nodeCache = require('./src/utils/nodeCache');
 const jobQueue = require('./src/utils/jobQueue');
 const { verifyEncryptionSelfTest } = require('./src/utils/encryption');
+const { ensureSystemSettingsTable, getPublicSettingsView } = require('./src/utils/systemSettingsService');
 const { UPLOAD_SUBDIRS } = require('./src/middlewares/uploadMiddleware');
 const {
   registerServerLossHandlers,
@@ -59,11 +61,35 @@ const PORT = process.env.PORT || 3000;
 
 registerServerLossHandlers({ pool, redisClient });
 
+const ENV_CORS_ORIGINS = String(process.env.CORS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, '').toLowerCase())
+  .filter(Boolean);
+
+const CORS_ALLOWED_ORIGINS = new Set([
+  'https://lapaktani.velosixraptor.my.id',
+  'https://ppl-lapaktani.velosixraptor.my.id',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  ...ENV_CORS_ORIGINS,
+]);
+
 app.use(cors({
-  origin: true,
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const cleanOrigin = String(origin).replace(/\/+$/, '').toLowerCase();
+    if (
+      CORS_ALLOWED_ORIGINS.has(cleanOrigin) ||
+      /^https:\/\/([a-z0-9-]+\.)*velosixraptor\.my\.id$/i.test(cleanOrigin) ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanOrigin)
+    ) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin ${origin} tidak diizinkan oleh kebijakan CORS LapakTani.`));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'x-api-key', 'Accept', 'X-Request-Id', 'X-RateLimit-Test-Limit', 'Accept-Encoding'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'x-api-key', 'Accept', 'X-Request-Id', 'X-RateLimit-Test-Limit', 'Accept-Encoding', 'Cache-Control', 'Last-Event-ID'],
 }));
 // Global Middleware: Request Logger & Performance Monitoring (Berjalan di SEMUA router/routing)
 app.use(requestLogger);
@@ -263,6 +289,7 @@ app.use('/api/soil', soilRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/poktan', poktanRoutes);
 app.use('/api/b2b-contracts', b2bRoutes);
+app.use('/api/b2b', b2bRoutes);
 app.use('/api/contracts', b2bRoutes);
 app.use('/api/pest-reports', pestReportRoutes);
 app.use('/api/pest-alerts', pestReportRoutes);
@@ -271,7 +298,20 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/petani', petaniRoutes);
 app.use('/api/dinas', dinasRoutes);
 app.use('/api/store', storeRoutes);
+app.use('/api/superadmin', superadminRoutes);
 app.get('/api/regions/sumenep', agroSupplyChainController.getSumenepRegionsAndVillages);
+app.get('/api/system/public-config', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const data = await getPublicSettingsView();
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal memuat konfigurasi publik sistem.',
+    });
+  }
+});
 
 
 app.use((req, res) => {
@@ -328,6 +368,12 @@ const startServer = async () => {
         await runStreamlinedAgroFlowMigration();
       } catch (agroMigErr) {
         console.warn('[MIGRATION] Streamlined agro flow migration notice:', agroMigErr.message);
+      }
+
+      try {
+        await ensureSystemSettingsTable();
+      } catch (settingsMigErr) {
+        console.warn('[MIGRATION] System settings table notice:', settingsMigErr.message);
       }
     } catch (dbErr) {
       console.warn('[MYSQL] Connection warning:', dbErr.message);

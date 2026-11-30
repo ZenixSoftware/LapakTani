@@ -22,6 +22,8 @@ class UserSession {
       } else {
         userNotifier.value = AuthRepository().currentUser;
       }
+      // Refresh live role/B2B flags from GET /auth/me without blocking initial cached paint
+      await ApiService().refreshCurrentUser();
     } catch (_) {
       userNotifier.value = AuthRepository().currentUser;
     }

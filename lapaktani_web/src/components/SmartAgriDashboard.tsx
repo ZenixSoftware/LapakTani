@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { LandPlotRecord, MonitoringSummaryResponse } from '../services/api';
 import { getPlotFertilityStatus, isPlotCritical } from '../utils/monitoringHelpers';
 import type { PortalModuleTab } from './Sidebar';
+import { KpiCard, PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface SmartAgriDashboardProps {
   plots: LandPlotRecord[];
@@ -20,7 +21,7 @@ export const SmartAgriDashboard: React.FC<SmartAgriDashboardProps> = ({
   pendingFarmerCount,
   userRole,
   isLoading,
-  onRefresh,
+  onRefresh: _onRefresh,
   onNavigateTab,
   onInspectPlot,
 }) => {
@@ -37,12 +38,12 @@ export const SmartAgriDashboard: React.FC<SmartAgriDashboardProps> = ({
   const avgTemp = Number(stats?.avg_temp ?? 0);
   const avgEc = Number(stats?.avg_conductivity ?? 0);
 
-  const phStatus =
+  const phStateLabel =
     avgPh >= 6.0 && avgPh <= 7.5
-      ? { label: 'Netral · Optimal', cls: 'bg-emerald-50 text-[#166534] border-emerald-200' }
+      ? 'Optimal'
       : avgPh < 6.0
-        ? { label: 'Asam · Butuh Dolomit', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
-        : { label: 'Alkali · Basa', cls: 'bg-amber-50 text-[#F59E0B] border-amber-200' };
+        ? 'Asam'
+        : 'Basa';
 
   const fertilityCounts = plots.reduce(
     (acc, plot) => {
@@ -54,6 +55,7 @@ export const SmartAgriDashboard: React.FC<SmartAgriDashboardProps> = ({
   );
 
   const criticalPlots = plots.filter(isPlotCritical);
+  const criticalCount = Number(stats?.total_titik_kritis ?? criticalPlots.length);
   const poktanPlots = plots.filter(
     (p) =>
       p.kelompok_tani &&
@@ -86,203 +88,115 @@ export const SmartAgriDashboard: React.FC<SmartAgriDashboardProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0D5136] via-[#166534] to-[#15803d] text-white p-6 lg:p-7 shadow-lg shadow-emerald-950/15">
-        <div className="absolute -right-12 -top-12 w-60 h-60 rounded-full bg-[#22C55E]/20 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11.5px] font-bold text-emerald-100">
-              <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
-              Kabupaten Sumenep · Sensor 8-in-1 &amp; Precision Farming
-            </div>
-            <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-white">
-              Dashboard Ringkasan Lahan Presisi
-            </h1>
-            <p className="text-emerald-100/90 text-[13px] lg:text-[14px] leading-relaxed">
-              Agregasi real-time parameter hara NPK, pH, EC, infrastruktur irigasi Poktan, AI Policy Brief, serta antrean validasi petani LapakTani.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigateTab(isDinas ? 'policy-brief' : 'rag-decision')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-amber-500 text-white font-extrabold text-[13px] shadow-sm transition-all"
-            >
-              <span className="material-symbols-outlined text-[18px]">psychology</span>
-              {isDinas ? 'AI Policy Brief & Eskalasi' : 'AI Decision Support (RAG)'}
-            </button>
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={isLoading}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-bold text-[13px] transition-all disabled:opacity-50"
-            >
-              <span
-                className={`material-symbols-outlined text-[18px] ${
-                  isLoading ? 'animate-spin' : ''
-                }`}
-              >
-                refresh
-              </span>
-              Refresh Data
-            </button>
-          </div>
-        </div>
-      </section>
+      <PageHeader
+        title="Ringkasan Lahan"
+        subtitle="Pemantauan kondisi tanah, komoditas, dan titik prioritas Kabupaten Sumenep."
+      />
 
       {/* 4 KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <button
-          type="button"
+        <KpiCard
+          label="Total Lahan"
+          icon="location_on"
           onClick={() => onNavigateTab('peta-lahan')}
-          className="text-left bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#22C55E] p-5 shadow-sm transition-all group"
-        >
-          <div className="flex items-start justify-between">
-            <span className="text-[11.5px] font-bold uppercase tracking-wider text-gray-500">
-              Total Titik Lahan
-            </span>
-            <span className="p-2 rounded-xl bg-emerald-50 text-[#166534] group-hover:bg-[#166534] group-hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-[20px]">location_on</span>
-            </span>
-          </div>
-          <div className="text-3xl font-extrabold text-gray-900 mt-3 font-mono">{totalPlots}</div>
-          <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-[#166534] border border-emerald-200">
-            <span className="material-symbols-outlined text-[13px]">check_circle</span>
-            Terpetakan Sumenep · Buka Peta
-          </div>
-        </button>
+          value={totalPlots}
+          sub={<span>Terpetakan di Sumenep</span>}
+        />
 
-        <button
-          type="button"
+        <KpiCard
+          label="Rata-Rata pH"
+          icon="science"
           onClick={() => onNavigateTab('data-sensor')}
-          className="text-left bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#22C55E] p-5 shadow-sm transition-all group"
-        >
-          <div className="flex items-start justify-between">
-            <span className="text-[11.5px] font-bold uppercase tracking-wider text-gray-500">
-              Rata-Rata pH &amp; Fertilitas
+          value={avgPh.toFixed(2)}
+          sub={
+            <span>
+              Skor {avgFertility.toFixed(0)}/100 ·{' '}
+              <span className={avgPh < 6.0 ? 'text-lt-error font-semibold' : 'text-lt-primary font-semibold'}>
+                {phStateLabel}
+              </span>
             </span>
-            <span className="p-2 rounded-xl bg-amber-50 text-[#F59E0B] group-hover:bg-[#F59E0B] group-hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-[20px]">science</span>
-            </span>
-          </div>
-          <div className="text-3xl font-extrabold text-gray-900 mt-3 font-mono">
-            {avgPh.toFixed(2)}{' '}
-            <span className="text-[14px] font-bold text-[#166534]">
-              · Skor {avgFertility.toFixed(0)}/100
-            </span>
-          </div>
-          <div
-            className={`mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${phStatus.cls}`}
-          >
-            {phStatus.label}
-          </div>
-        </button>
+          }
+        />
 
-        <button
-          type="button"
+        <KpiCard
+          label="Nitrogen &amp; Lengas"
+          icon="water_drop"
           onClick={() => onNavigateTab('data-sensor')}
-          className="text-left bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#22C55E] p-5 shadow-sm transition-all group"
-        >
-          <div className="flex items-start justify-between">
-            <span className="text-[11.5px] font-bold uppercase tracking-wider text-gray-500">
-              Nitrogen (N) &amp; Kelembaban
+          value={
+            <>
+              {avgNitrogen.toFixed(1)}{' '}
+              <span className="text-[13px] font-medium text-lt-neutral-muted">mg/kg</span>
+            </>
+          }
+          sub={
+            <span>
+              Lengas {avgMoisture.toFixed(1)}% · {stats?.total_pompa_air ?? 0} pompa
             </span>
-            <span className="p-2 rounded-xl bg-sky-50 text-sky-700 group-hover:bg-sky-600 group-hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-[20px]">water_drop</span>
-            </span>
-          </div>
-          <div className="text-3xl font-extrabold text-gray-900 mt-3 font-mono">
-            {avgNitrogen.toFixed(1)}{' '}
-            <span className="text-[13px] font-semibold text-gray-500">mg/kg</span>
-            <span className="text-[14px] font-bold text-sky-700 ml-2">
-              · {avgMoisture.toFixed(1)}%
-            </span>
-          </div>
-          <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200">
-            {stats?.total_pompa_air ?? 0} Pompa · {stats?.total_irigasi ?? 0} Irigasi Aktif
-          </div>
-        </button>
+          }
+        />
 
-        <button
-          type="button"
+        <KpiCard
+          label="Lahan Kritis"
+          icon="warning"
+          tone={criticalCount > 0 ? 'error' : 'primary'}
           onClick={() =>
             onNavigateTab(!isDinas && pendingFarmerCount > 0 ? 'validasi' : 'peta-lahan')
           }
-          className="text-left bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#F59E0B] p-5 shadow-sm transition-all group"
-        >
-          <div className="flex items-start justify-between">
-            <span className="text-[11.5px] font-bold uppercase tracking-wider text-gray-500">
-              {isDinas ? 'Zona Kritis Prioritas' : 'Titik Kritis & Antrean KTP'}
+          value={
+            <span className={criticalCount > 0 ? 'text-lt-error' : 'text-lt-neutral'}>
+              {criticalCount}
             </span>
-            <span className="p-2 rounded-xl bg-rose-50 text-rose-600 group-hover:bg-rose-600 group-hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-[20px]">warning</span>
+          }
+          sub={
+            <span>
+              {isDinas
+                ? 'Perlu perhatian prioritas'
+                : `${pendingFarmerCount} antrean verifikasi petani`}
             </span>
-          </div>
-          <div className="text-3xl font-extrabold text-rose-700 mt-3 font-mono">
-            {stats?.total_titik_kritis ?? criticalPlots.length}{' '}
-            <span className="text-[14px] font-bold text-gray-600">Lahan Kritis</span>
-          </div>
-          <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-            {isDinas
-              ? 'Lihat Peta Geospasial GIS'
-              : `${pendingFarmerCount} Petani Menunggu Verifikasi`}
-          </div>
-        </button>
+          }
+        />
       </div>
 
       {/* Row 2: Commodity Distribution + Soil Fertility Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm flex flex-col justify-between">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <SurfaceCard
+          className="lg:col-span-7"
+          bodyClassName="flex flex-col justify-between h-full"
+          title="Distribusi Komoditas"
+          headerRight={
+            <button
+              type="button"
+              onClick={() => onNavigateTab('peta-lahan')}
+              className="text-[12px] font-semibold text-lt-primary hover:underline flex items-center gap-1"
+            >
+              Buka Peta
+              <span className="material-symbols-outlined text-[15px]">arrow_forward</span>
+            </button>
+          }
+        >
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-              <div>
-                <h2 className="text-[16px] font-extrabold text-gray-900">
-                  Distribusi Komoditas &amp; Rata-Rata Kesuburan Sumenep
-                </h2>
-                <p className="text-[12.5px] text-gray-500">
-                  Proporsi komoditas pertanian strategis beserta indeks pH dan kesuburan hara
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('peta-lahan')}
-                className="text-[12px] font-bold text-[#166534] hover:underline flex items-center gap-1"
-              >
-                Lihat di Peta GIS
-                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-              </button>
-            </div>
-
-            {commodityRows.length === 0 ? (
-              <div className="py-10 text-center text-[13px] text-gray-500">
-                Belum ada data distribusi komoditas yang termuat.
-              </div>
+            {isLoading && commodityRows.length === 0 ? (
+              <StatePanel compact variant="loading" title="Memuat data komoditas..." />
+            ) : commodityRows.length === 0 ? (
+              <StatePanel compact variant="empty" title="Belum ada data distribusi komoditas." />
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 {commodityRows.map((row) => {
                   const pct = Math.round(((Number(row.jumlah_titik) || 0) / maxCommodityCount) * 100);
-                  const totalShare =
-                    totalPlots > 0 ? Math.round(((Number(row.jumlah_titik) || 0) / totalPlots) * 100) : 0;
                   return (
                     <div key={row.komoditas} className="space-y-1.5">
                       <div className="flex items-center justify-between text-[13px]">
-                        <div className="flex items-center gap-2">
-                          <span className="font-extrabold text-gray-900 capitalize">
-                            {row.komoditas}
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-[#166534] text-[11px] font-bold">
-                            {row.jumlah_titik} titik ({totalShare}%)
-                          </span>
-                        </div>
-                        <span className="text-[12px] font-mono font-bold text-gray-600">
-                          pH {Number(row.avg_ph || 0).toFixed(2)} · Subur{' '}
-                          {Number(row.avg_fertility || 0).toFixed(0)}
+                        <span className="font-semibold text-lt-neutral capitalize">
+                          {row.komoditas}
+                        </span>
+                        <span className="text-[12px] font-mono text-lt-neutral-muted">
+                          {row.jumlah_titik} titik · pH {Number(row.avg_ph || 0).toFixed(2)}
                         </span>
                       </div>
-                      <div className="h-3 rounded-full bg-[#F8FAF9] border border-[#E2E8F0] overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-lt-surface-canvas overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#166534] to-[#22C55E]"
-                          style={{ width: `${Math.max(8, pct)}%` }}
+                          className="h-full rounded-full bg-lt-primary"
+                          style={{ width: `${Math.max(6, pct)}%` }}
                         />
                       </div>
                     </div>
@@ -292,262 +206,237 @@ export const SmartAgriDashboard: React.FC<SmartAgriDashboardProps> = ({
             )}
           </div>
 
-          <div className="pt-4 mt-5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-[12px] text-gray-600">
+          <div className="pt-4 mt-5 border-t border-lt-border/70 flex items-center justify-between text-[12px] text-lt-neutral-muted">
             <span>
-              Suhu Tanah Rata-Rata:{' '}
-              <strong className="text-gray-900 font-mono">{avgTemp.toFixed(1)}°C</strong> · Konduktivitas
-              Listrik: <strong className="text-gray-900 font-mono">{avgEc.toFixed(0)} µS/cm</strong>
+              Suhu rata-rata <strong className="text-lt-neutral font-mono">{avgTemp.toFixed(1)}°C</strong>
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#166534] font-bold">
-              {totalPlots} Sampel Teruji 8-in-1
+            <span>
+              EC <strong className="text-lt-neutral font-mono">{avgEc.toFixed(0)} µS/cm</strong>
             </span>
           </div>
-        </div>
+        </SurfaceCard>
 
-        {/* Fertility Status Breakdown + Quick Access */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm flex flex-col justify-between space-y-5">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-[16px] font-extrabold text-gray-900">
-                  Status Kesuburan Tanah
-                </h2>
-                <p className="text-[12.5px] text-gray-500">
-                  Klasifikasi kesehatan lahan berdasarkan ambang pH, lengas &amp; fertilitas
-                </p>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#F8FAF9] border border-[#E2E8F0] text-[11px] font-bold text-gray-600">
-                3 Tier
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {[
-                {
-                  label: 'Optimal (Subur ≥ 60 & pH Ideal)',
-                  count: fertilityCounts.optimal,
-                  barCls: 'bg-[#22C55E]',
-                  pillCls: 'bg-emerald-50 text-[#166534] border-emerald-200',
-                },
-                {
-                  label: 'Sedang (Perlu Pemupukan Terarah)',
-                  count: fertilityCounts.sedang,
-                  barCls: 'bg-[#F59E0B]',
-                  pillCls: 'bg-amber-50 text-amber-800 border-amber-200',
-                },
-                {
-                  label: 'Kritis (pH Ekstrem / Kering < 15%)',
-                  count: fertilityCounts.kritis,
-                  barCls: 'bg-rose-500',
-                  pillCls: 'bg-rose-50 text-rose-700 border-rose-200',
-                },
-              ].map((tier) => {
-                const share =
-                  plots.length > 0 ? Math.round((tier.count / plots.length) * 100) : 0;
-                return (
-                  <div
-                    key={tier.label}
-                    className="p-3 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0]"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                      <span className="font-bold text-gray-800">{tier.label}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-md border text-[11px] font-extrabold font-mono ${tier.pillCls}`}
-                      >
-                        {tier.count} ({share}%)
+        {/* Fertility Status Breakdown */}
+        <SurfaceCard
+          className="lg:col-span-5"
+          bodyClassName="flex flex-col justify-between h-full"
+          title="Status Kesuburan"
+        >
+          <div className="space-y-4">
+            {[
+              {
+                label: 'Optimal',
+                hint: 'Subur ≥ 60 & pH ideal',
+                count: fertilityCounts.optimal,
+                barCls: 'bg-lt-primary',
+                labelCls: 'text-lt-neutral',
+              },
+              {
+                label: 'Sedang',
+                hint: 'Perlu pemupukan terarah',
+                count: fertilityCounts.sedang,
+                barCls: 'bg-lt-neutral-subtle/60',
+                labelCls: 'text-lt-neutral',
+              },
+              {
+                label: 'Kritis',
+                hint: 'pH ekstrem atau kering < 15%',
+                count: fertilityCounts.kritis,
+                barCls: 'bg-lt-error',
+                labelCls: 'text-lt-error',
+              },
+            ].map((tier) => {
+              const share =
+                plots.length > 0 ? Math.round((tier.count / plots.length) * 100) : 0;
+              return (
+                <div key={tier.label} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div>
+                      <span className={`text-[13px] font-semibold ${tier.labelCls}`}>
+                        {tier.label}
+                      </span>
+                      <span className="text-[11.5px] text-lt-neutral-muted ml-2">
+                        {tier.hint}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-white border border-gray-200 mt-2 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${tier.barCls}`}
-                        style={{ width: `${share}%` }}
-                      />
-                    </div>
+                    <span className="text-[12px] font-semibold font-mono text-lt-neutral">
+                      {tier.count} ({share}%)
+                    </span>
                   </div>
-                );
-              })}
-            </div>
+                  <div className="h-1.5 rounded-full bg-lt-surface-canvas overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${tier.barCls}`}
+                      style={{ width: `${share}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E2E8F0]">
+          <div className="pt-4 mt-5 border-t border-lt-border/70 flex items-center justify-between text-[12px]">
             <button
               type="button"
               onClick={() => onNavigateTab('data-sensor')}
-              className="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#166534] font-bold text-[12px] flex items-center justify-center gap-1.5 transition-colors"
+              className="font-semibold text-lt-neutral-muted hover:text-lt-primary transition-colors"
             >
-              <span className="material-symbols-outlined text-[17px]">sensors</span>
-              Tabel Data 8-in-1
+              Lihat Data Sensor →
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab(isDinas ? 'policy-brief' : 'validasi')}
-              className="py-2.5 px-3 rounded-xl bg-[#0D5136] hover:bg-[#166534] text-white font-bold text-[12px] flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <span className="material-symbols-outlined text-[17px]">
-                {isDinas ? 'policy' : 'verified_user'}
-              </span>
-              {isDinas ? 'Policy Brief' : `Validasi (${pendingFarmerCount})`}
-            </button>
+            {!isDinas && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('validasi')}
+                className="font-semibold text-lt-primary hover:underline"
+              >
+                Validasi ({pendingFarmerCount})
+              </button>
+            )}
           </div>
-        </div>
+        </SurfaceCard>
       </div>
 
-      {/* Row 3: Agronomic Notes + Critical & Poktan List */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[16px] font-extrabold text-gray-900">
-                Catatan &amp; Rekomendasi Agronomi
-              </h2>
-              <p className="text-[12px] text-gray-500">
-                Sintesis kondisi hara tanah Sumenep dan prioritas intervensi PPL
-              </p>
-            </div>
+      {/* Row 3: Agronomic Notes + Priority Plots */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <SurfaceCard
+          className="lg:col-span-6"
+          bodyClassName="space-y-4"
+          title="Rekomendasi Agronomi"
+          headerRight={
             <button
               type="button"
               onClick={() => onNavigateTab(isDinas ? 'policy-brief' : 'rag-decision')}
-              className="px-3 py-1.5 rounded-xl bg-[#166534] text-white text-[12px] font-bold hover:bg-[#0D5136]"
+              className="text-[12px] font-semibold text-lt-primary hover:underline"
             >
-              {isDinas ? 'Buka Policy Brief' : 'Buka Decision RAG'}
+              {isDinas ? 'Policy Brief →' : 'AI Decision →'}
             </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0]">
+          }
+        >
+          <div className="inline-flex p-1 rounded-lg bg-lt-surface-canvas border border-lt-border gap-1">
             <button
               type="button"
               onClick={() => setAiNoteTab('rekom')}
-              className={`py-2 px-3 rounded-lg text-[12px] font-bold transition-all ${
+              className={`py-1.5 px-3 rounded-md text-[12px] font-semibold transition-all ${
                 aiNoteTab === 'rekom'
-                  ? 'bg-[#0D5136] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-lt-surface-card text-lt-neutral shadow-sm'
+                  : 'text-lt-neutral-muted hover:text-lt-neutral'
               }`}
             >
-              Rekomendasi Pemupukan
+              Pemupukan
             </button>
             <button
               type="button"
               onClick={() => setAiNoteTab('lapangan')}
-              className={`py-2 px-3 rounded-lg text-[12px] font-bold transition-all ${
+              className={`py-1.5 px-3 rounded-md text-[12px] font-semibold transition-all ${
                 aiNoteTab === 'lapangan'
-                  ? 'bg-[#0D5136] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-lt-surface-card text-lt-neutral shadow-sm'
+                  : 'text-lt-neutral-muted hover:text-lt-neutral'
               }`}
             >
-              Catatan Sensor &amp; Air
+              Sensor &amp; Air
             </button>
           </div>
 
           {aiNoteTab === 'rekom' ? (
-            <div className="space-y-3">
-              <div className="p-4 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0]">
+            <div className="space-y-2.5">
+              <div className="p-3.5 rounded-lg bg-lt-surface-canvas/70 border border-lt-border/80">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-extrabold text-[13.5px] text-gray-900">
+                  <span className="font-semibold text-[13px] text-lt-neutral">
                     {avgPh < 6.0
-                      ? 'Pengapuran Dolomit & Penyeimbangan pH Masam'
-                      : 'Pemupukan Berimbang NPK Fase Generatif'}
+                      ? 'Pengapuran Dolomit & Penyeimbangan pH'
+                      : 'Pemupukan Berimbang NPK Generatif'}
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-[#166534] text-[10.5px] font-bold">
-                    Prioritas Tinggi
-                  </span>
+                  <span className="text-[11px] font-semibold text-lt-primary">Prioritas</span>
                 </div>
-                <p className="text-[12.5px] text-gray-600 leading-relaxed">
-                  Dari {totalPlots} titik lahan di Sumenep (rata-rata pH {avgPh.toFixed(2)}, Nitrogen{' '}
-                  {avgNitrogen.toFixed(1)} mg/kg), prioritaskan suplementasi NPK terukur dan bahan organik pada blok dengan fertilitas rendah.
+                <p className="text-[12.5px] text-lt-neutral-muted leading-relaxed">
+                  Dari {totalPlots} lahan (rata-rata pH {avgPh.toFixed(2)}, N{' '}
+                  {avgNitrogen.toFixed(1)} mg/kg), fokuskan suplementasi NPK terukur pada blok dengan fertilitas rendah.
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0]">
+              <div className="p-3.5 rounded-lg bg-lt-surface-canvas/70 border border-lt-border/80">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-extrabold text-[13.5px] text-gray-900">
-                    Konservasi Lengas &amp; Mulsa Sentra Hortikultura
+                  <span className="font-semibold text-[13px] text-lt-neutral">
+                    Konservasi Lengas &amp; Irigasi Hortikultura
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10.5px] font-bold">
-                    Efisiensi Air
-                  </span>
+                  <span className="text-[11px] font-medium text-lt-neutral-muted">Air</span>
                 </div>
-                <p className="text-[12.5px] text-gray-600 leading-relaxed">
-                  Dengan kelembaban rata-rata {avgMoisture.toFixed(1)}% dan suhu tanah {avgTemp.toFixed(1)}°C, jadwalkan pompa air pagi/sore pada sentra cabai dan tembakau.
+                <p className="text-[12.5px] text-lt-neutral-muted leading-relaxed">
+                  Lengas rata-rata {avgMoisture.toFixed(1)}% pada suhu {avgTemp.toFixed(1)}°C; jadwalkan pompa pagi/sore untuk sentra cabai dan tembakau.
                 </p>
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="p-4 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0]">
+            <div className="space-y-2.5">
+              <div className="p-3.5 rounded-lg bg-lt-surface-canvas/70 border border-lt-border/80">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-extrabold text-[13.5px] text-gray-900">
-                    Konduktivitas Listrik (EC) &amp; Salinitas
+                  <span className="font-semibold text-[13px] text-lt-neutral">
+                    Konduktivitas Listrik (EC)
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-[#166534] text-[10.5px] font-bold">
-                    EC {avgEc.toFixed(0)} µS/cm
+                  <span className="text-[11px] font-mono font-semibold text-lt-neutral-muted">
+                    {avgEc.toFixed(0)} µS/cm
                   </span>
                 </div>
-                <p className="text-[12.5px] text-gray-600 leading-relaxed">
-                  Pantauan salinitas rata-rata berada pada ambang aman untuk serapan akar komoditas Padi, Jagung, Cabai, dan Tembakau Madura.
+                <p className="text-[12.5px] text-lt-neutral-muted leading-relaxed">
+                  Salinitas rata-rata berada di ambang aman untuk serapan akar komoditas utama Sumenep.
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0]">
+              <div className="p-3.5 rounded-lg bg-lt-surface-canvas/70 border border-lt-border/80">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-extrabold text-[13.5px] text-gray-900">
-                    Kesiapan Infrastruktur Pompa &amp; Listrik
+                  <span className="font-semibold text-[13px] text-lt-neutral">
+                    Infrastruktur Pompa &amp; Listrik
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[10.5px] font-bold">
-                    {stats?.total_pompa_air ?? 0} Pompa
+                  <span className="text-[11px] font-mono font-semibold text-lt-neutral-muted">
+                    {stats?.total_pompa_air ?? 0} pompa
                   </span>
                 </div>
-                <p className="text-[12.5px] text-gray-600 leading-relaxed">
-                  Sebanyak {stats?.total_irigasi ?? 0} titik terhubung saluran irigasi dan{' '}
-                  {plots.filter((p) => p.listrik?.toLowerCase() === 'ya').length} titik memiliki akses listrik untuk pompa bor.
+                <p className="text-[12.5px] text-lt-neutral-muted leading-relaxed">
+                  {stats?.total_irigasi ?? 0} titik terhubung irigasi dan{' '}
+                  {plots.filter((p) => p.listrik?.toLowerCase() === 'ya').length} titik memiliki akses listrik pompa bor.
                 </p>
               </div>
             </div>
           )}
-        </div>
+        </SurfaceCard>
 
-        <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[16px] font-extrabold text-gray-900">
-                Kelembagaan Poktan &amp; Titik Prioritas
-              </h2>
-              <p className="text-[12px] text-gray-500">
-                Klik salah satu plot untuk membuka inspektor 8-in-1 &amp; menulis arahan PPL
-              </p>
-            </div>
+        <SurfaceCard
+          className="lg:col-span-6"
+          bodyClassName="space-y-4"
+          title="Plot Prioritas"
+          headerRight={
             <button
               type="button"
               onClick={() => onNavigateTab('peta-lahan')}
-              className="px-3 py-1.5 rounded-xl bg-emerald-50 text-[#166534] text-[12px] font-bold hover:bg-emerald-100"
+              className="text-[12px] font-semibold text-lt-primary hover:underline"
             >
-              Peta Lahan
+              Peta Lahan →
             </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0]">
+          }
+        >
+          <div className="inline-flex p-1 rounded-lg bg-lt-surface-canvas border border-lt-border gap-1">
             <button
               type="button"
               onClick={() => setPoktanTab('binaan')}
-              className={`py-2 px-3 rounded-lg text-[12px] font-bold transition-all ${
+              className={`py-1.5 px-3 rounded-md text-[12px] font-semibold transition-all ${
                 poktanTab === 'binaan'
-                  ? 'bg-[#0D5136] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-lt-surface-card text-lt-neutral shadow-sm'
+                  : 'text-lt-neutral-muted hover:text-lt-neutral'
               }`}
             >
-              Plot Poktan ({poktanPlots.length})
+              Poktan ({poktanPlots.length})
             </button>
             <button
               type="button"
               onClick={() => setPoktanTab('kritis')}
-              className={`py-2 px-3 rounded-lg text-[12px] font-bold transition-all ${
+              className={`py-1.5 px-3 rounded-md text-[12px] font-semibold transition-all ${
                 poktanTab === 'kritis'
-                  ? 'bg-rose-600 text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-lt-surface-card text-lt-neutral shadow-sm'
+                  : 'text-lt-neutral-muted hover:text-lt-neutral'
               }`}
             >
-              Titik Kritis ({criticalPlots.length})
+              Kritis ({criticalPlots.length})
             </button>
           </div>
 
-          <div className="space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+          <div className="divide-y divide-lt-border/70 max-h-60 overflow-y-auto custom-scrollbar pr-1">
             {(poktanTab === 'kritis' ? criticalPlots : poktanPlots).slice(0, 6).map((plot) => {
               const critical = isPlotCritical(plot);
               return (
@@ -555,42 +444,42 @@ export const SmartAgriDashboard: React.FC<SmartAgriDashboardProps> = ({
                   key={plot.id}
                   type="button"
                   onClick={() => onInspectPlot(plot)}
-                  className="w-full text-left p-3.5 rounded-xl bg-[#F8FAF9] hover:bg-emerald-50/70 border border-[#E2E8F0] hover:border-[#22C55E] transition-all flex items-center justify-between gap-3"
+                  className="w-full text-left py-2.5 px-2 hover:bg-lt-surface-canvas rounded-lg transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-[13px] text-gray-900 truncate">
+                      <span className="font-semibold text-[13px] text-lt-neutral truncate">
                         Desa {plot.nama_desa}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-[#166534] text-[10.5px] font-bold capitalize">
-                        {plot.komoditas}
+                      <span className="text-[11.5px] text-lt-neutral-muted capitalize">
+                        · {plot.komoditas}
                       </span>
                       {critical && (
-                        <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10.5px] font-bold">
-                          Kritis
+                        <span className="text-[11px] font-semibold text-lt-error">
+                          · Kritis
                         </span>
                       )}
                     </div>
-                    <p className="text-[11.5px] text-gray-500 truncate mt-0.5">
-                      {plot.kelompok_tani} · pH {plot.ph} · Lembab {plot.moisture}% · NPK{' '}
-                      {plot.nitrogen}/{plot.phosphorus}/{plot.potassium}
+                    <p className="text-[11.5px] text-lt-neutral-muted truncate mt-0.5">
+                      {plot.kelompok_tani} · pH {plot.ph} · Lengas {plot.moisture}%
                     </p>
                   </div>
-                  <span className="material-symbols-outlined text-gray-400 text-[20px]">
+                  <span className="material-symbols-outlined text-lt-neutral-subtle text-[18px] shrink-0">
                     chevron_right
                   </span>
                 </button>
               );
             })}
             {(poktanTab === 'kritis' ? criticalPlots : poktanPlots).length === 0 && (
-              <div className="py-8 text-center text-[12.5px] text-gray-500">
-                Tidak ada plot pada kategori ini.
-              </div>
+              <StatePanel
+                compact
+                variant="empty"
+                title="Tidak ada plot pada kategori ini."
+              />
             )}
           </div>
-        </div>
+        </SurfaceCard>
       </div>
     </div>
   );
 };
-

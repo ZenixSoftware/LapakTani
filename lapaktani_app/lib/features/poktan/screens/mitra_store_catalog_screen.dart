@@ -14,8 +14,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/user_session.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_soft_card.dart';
+import '../../../core/widgets/lapaktani_ui.dart';
+import '../../auth/auth_repository.dart';
 import '../../buyer/screens/wholesale_detail_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
 import '../../chat/screens/chat_room_screen.dart';
@@ -40,12 +43,20 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
   late TabController _tabController;
   bool _isLoading = true;
   bool _isStoreOpen = true;
-  String _storeName = 'Koperasi Tani Sumber Lestari';
+  String _storeName = 'Toko Mitra Tani';
+  String _adminTier = 'RETAIL_MERCHANT';
+  bool _isB2bVerified = false;
+  String _b2bStatus = 'NONE';
   int _defaultMinWholesaleKg = 30;
-  String _storeBanner = 'Promo Panen Raya Hemat s/d 15% & Harga Partai B2B';
+  String _storeBanner = 'Promo Panen Raya Hemat s/d 15%';
+
+  bool get _canAccessB2b =>
+      _isB2bVerified || _adminTier == 'B2B_OFFTAKER';
 
   List<dynamic> _retailProducts = [];
   List<Map<String, dynamic>> _harvestPools = [];
+  List<Map<String, dynamic>> _b2bLots = [];
+  List<Map<String, dynamic>> _b2bBids = [];
   List<Map<String, dynamic>> _nearbyHarvests = [];
   List<Map<String, dynamic>> _purchaseOffers = [];
 
@@ -77,6 +88,8 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
   Future<void> _loadCatalog() async {
     setState(() => _isLoading = true);
     try {
+      // Sync latest JWT & B2B verification status from GET /auth/me before loading store tabs
+      await _apiService.refreshCurrentUser();
       final results = await Future.wait([
         _apiService.getProducts(),
         _apiService.getB2BHarvestPools(),
@@ -89,6 +102,12 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
         _apiService
             .getMyStoreApplication()
             .catchError((_) => <String, dynamic>{}),
+        _apiService
+            .fetchB2BLots()
+            .catchError((_) => <Map<String, dynamic>>[]),
+        _apiService
+            .fetchB2BLotBids()
+            .catchError((_) => <Map<String, dynamic>>[]),
       ]);
 
       final products = results[0] as List<dynamic>;
@@ -96,11 +115,32 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
       final nearby = results[2] as List<Map<String, dynamic>>;
       final offers = results[3] as List<Map<String, dynamic>>;
       final storeRes = results[4] as Map<String, dynamic>;
+      final b2bLots = results[5] as List<Map<String, dynamic>>;
+      final b2bBids = results[6] as List<Map<String, dynamic>>;
 
-      final storeApp = storeRes['data'] is Map ? storeRes['data']['application'] : null;
+      final dataMap = storeRes['data'] is Map
+          ? Map<String, dynamic>.from(storeRes['data'] as Map)
+          : <String, dynamic>{};
+      final storeApp = dataMap['application'];
+      bool nextIsB2b = dataMap['is_b2b_verified'] == true ||
+          dataMap['is_b2b_verified'] == 1 ||
+          dataMap['admin_tier']?.toString() == 'B2B_OFFTAKER';
+      String nextB2bStatus = dataMap['b2b_status']?.toString() ?? 'NONE';
+
       if (storeApp is Map) {
         if (storeApp['nama_toko'] != null) {
           _storeName = storeApp['nama_toko'].toString();
+        }
+        if (storeApp['admin_tier'] != null) {
+          _adminTier = storeApp['admin_tier'].toString();
+        }
+        if (storeApp['is_b2b_verified'] == true ||
+            storeApp['is_b2b_verified'] == 1 ||
+            storeApp['admin_tier']?.toString() == 'B2B_OFFTAKER') {
+          nextIsB2b = true;
+        }
+        if (storeApp['b2b_status'] != null) {
+          nextB2bStatus = storeApp['b2b_status'].toString();
         }
         if (storeApp['default_min_wholesale_kg'] != null) {
           _defaultMinWholesaleKg =
@@ -115,6 +155,18 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
               storeApp['is_store_open'] == true;
         }
       }
+      final currentUser =
+          UserSession().currentUser ?? AuthRepository().currentUser;
+      if (currentUser?.adminTier != null &&
+          currentUser!.adminTier!.isNotEmpty) {
+        _adminTier = currentUser.adminTier!;
+        if (_adminTier == 'B2B_OFFTAKER') nextIsB2b = true;
+      }
+      if (currentUser?.isB2bVerified == true) {
+        nextIsB2b = true;
+      }
+      _isB2bVerified = nextIsB2b;
+      _b2bStatus = nextIsB2b ? 'APPROVED' : nextB2bStatus;
 
       if (!mounted) return;
       setState(() {
@@ -149,6 +201,8 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 },
               ];
         _harvestPools = pools;
+        _b2bLots = b2bLots;
+        _b2bBids = b2bBids;
         _nearbyHarvests = nearby;
         _purchaseOffers = offers;
         _isLoading = false;
@@ -181,7 +235,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
           'Mekanisme Zero-Waste: Sisa kuota borongan yang belum terserap akan langsung dialihkan menjadi stok retail di etalase Toko Mitra Tani dan penawaran partai akan ditutup.',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 13,
-            color: const Color(0xFF475569),
+            color: AppColors.neutralMuted,
           ),
         ),
         actions: [
@@ -189,7 +243,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(
               'Batal',
-              style: GoogleFonts.plusJakartaSans(color: const Color(0xFF64748B)),
+              style: GoogleFonts.plusJakartaSans(color: AppColors.neutralMuted),
             ),
           ),
           ElevatedButton(
@@ -224,7 +278,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Gagal mengalihkan kuota ke retail.'),
-            backgroundColor: Color(0xFFEF4444),
+            backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -235,29 +289,38 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
   void _showAddProductOptionSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        padding: const EdgeInsets.all(20),
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Text(
               'Tambah Katalog Toko',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
+                color: AppColors.neutral,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               'Pilih jenis penjualan produk pertanian untuk etalase Anda:',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: const Color(0xFF64748B)),
+              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.neutralMuted),
             ),
             const SizedBox(height: 18),
             ListTile(
@@ -271,75 +334,358 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
               leading: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: AppColors.primaryTint,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(LucideIcons.shoppingBag, color: AppColors.primary),
               ),
               title: Text(
-                'Tambah Produk (Retail, Diskon & Partai B2B)',
+                _canAccessB2b
+                    ? 'Tambah Produk (Retail, Diskon & Partai B2B)'
+                    : 'Tambah Produk Retail',
                 style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14),
               ),
               subtitle: Text(
-                'Atur harga normal, promo diskon %, batas minimal Partai (kg) & harga grosir.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: const Color(0xFF64748B)),
+                _canAccessB2b
+                    ? 'Atur harga normal, promo diskon %, batas minimal Partai (kg) & harga grosir.'
+                    : 'Atur harga jual eceran, stok & promo diskon toko Anda.',
+                style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.neutralMuted),
               ),
               trailing: const Icon(LucideIcons.chevronRight, size: 18),
             ),
-            const Divider(height: 16),
-            ListTile(
-              onTap: () {
-                Navigator.pop(ctx);
-                _showWalkInPurchaseModal();
-              },
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.infoSoft,
-                  borderRadius: BorderRadius.circular(12),
+            if (_canAccessB2b) ...[
+              const Divider(height: 16),
+              ListTile(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showWalkInPurchaseModal();
+                },
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.infoSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(LucideIcons.scale, color: AppColors.info),
                 ),
-                child: const Icon(LucideIcons.scale, color: AppColors.info),
-              ),
-              title: Text(
-                'Input Beli Petani Tradisional (Walk-in)',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14),
-              ),
-              subtitle: Text(
-                'Catat pembelian hasil panen petani langsung di toko tanpa aplikasi.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: const Color(0xFF64748B)),
-              ),
-              trailing: const Icon(LucideIcons.chevronRight, size: 18),
-            ),
-            const Divider(height: 16),
-            ListTile(
-              onTap: () {
-                Navigator.pop(ctx);
-                CreateWholesalePoolSheet.show(
-                  context,
-                  mitraName: _storeName,
-                  onCreated: _loadCatalog,
-                );
-              },
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(12),
+                title: Text(
+                  'Input Beli Petani Tradisional (Walk-in)',
+                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
-                child: const Icon(LucideIcons.layers, color: Color(0xFFB45309)),
+                subtitle: Text(
+                  'Catat pembelian hasil panen petani langsung di toko tanpa aplikasi.',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.neutralMuted),
+                ),
+                trailing: const Icon(LucideIcons.chevronRight, size: 18),
               ),
-              title: Text(
-                'Buka Penawaran Partai (B2B)',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14),
+              const Divider(height: 16),
+              ListTile(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  CreateWholesalePoolSheet.show(
+                    context,
+                    mitraName: _storeName,
+                    onCreated: _loadCatalog,
+                  );
+                },
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.tertiaryTint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(LucideIcons.layers, color: AppColors.tertiaryText),
+                ),
+                title: Text(
+                  'Buka Penawaran Partai (B2B)',
+                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  'Buka bursa forward pool hasil konsolidasi panen borongan skala besar.',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.neutralMuted),
+                ),
+                trailing: const Icon(LucideIcons.chevronRight, size: 18),
               ),
-              subtitle: Text(
-                'Buka bursa forward pool hasil konsolidasi panen borongan skala besar.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: const Color(0xFF64748B)),
+            ] else ...[
+              const Divider(height: 16),
+              ListTile(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showB2BUpgradeModal();
+                },
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.tertiaryTint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(LucideIcons.badgeCheck, color: AppColors.tertiaryText),
+                ),
+                title: Text(
+                  'Upgrade ke Penjual B2B',
+                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  _b2bStatus == 'PENDING_PPL'
+                      ? 'Pengajuan upgrade B2B Anda sedang ditinjau Penyuluh BPP.'
+                      : 'Buka serapan langsung panen Petani & penjualan Lot Partai B2B.',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.neutralMuted),
+                ),
+                trailing: const Icon(LucideIcons.chevronRight, size: 18),
               ),
-              trailing: const Icon(LucideIcons.chevronRight, size: 18),
-            ),
+            ],
             const SizedBox(height: 12),
           ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showB2BUpgradeModal() {
+    final nikCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final capCtrl = TextEditingController(text: '2000');
+    final docCtrl = TextEditingController(
+      text: 'uploads/docs/sk_poktan_izin_b2b.pdf',
+    );
+    String managerType = 'POKTAN';
+    bool submitting = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ajukan Upgrade ke Penjual B2B',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.neutral,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Setelah diverifikasi Penyuluh BPP, toko Anda dapat menyerap panen petani & menjual Lot Partai B2B.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    color: AppColors.neutralMuted,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: managerType,
+                  decoration: const InputDecoration(
+                    labelText: 'Jenis Usaha / Pengelola B2B',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'POKTAN', child: Text('Kelompok Tani (Poktan)')),
+                    DropdownMenuItem(value: 'KOPERASI', child: Text('Koperasi Tani')),
+                    DropdownMenuItem(value: 'PENGEPUL_DESA', child: Text('Pengepul / Gudang Desa')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setModalState(() => managerType = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: nikCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'NIK KTP 16 Digit (Opsional)',
+                    hintText: 'Contoh: 3529172207880003',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Nomor HP / WhatsApp Aktif',
+                    hintText: 'Contoh: 081357902468',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: capCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Kapasitas Gudang Penyimpanan (kg)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: docCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nomor / Tautan SK Poktan / Izin Usaha',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            final cap = int.tryParse(capCtrl.text.trim()) ?? 0;
+                            if (cap <= 0) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Masukkan kapasitas gudang (kg) yang valid.'),
+                                  backgroundColor: AppColors.error,
+                                ),
+                              );
+                              return;
+                            }
+                            setModalState(() => submitting = true);
+                            try {
+                              final res = await _apiService.requestB2BUpgrade({
+                                'tipe_pengelola': managerType,
+                                if (nikCtrl.text.trim().isNotEmpty) 'nik': nikCtrl.text.trim(),
+                                if (phoneCtrl.text.trim().isNotEmpty) 'no_hp': phoneCtrl.text.trim(),
+                                'kapasitas_gudang_kg': cap,
+                                'sk_poktan_url': docCtrl.text.trim(),
+                              });
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    res['message']?.toString() ??
+                                        'Pengajuan upgrade Penjual B2B dikirim ke Penyuluh!',
+                                  ),
+                                  backgroundColor: AppColors.primary,
+                                ),
+                              );
+                              await _loadCatalog();
+                            } catch (e) {
+                              setModalState(() => submitting = false);
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Gagal: $e'),
+                                    backgroundColor: AppColors.error,
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      submitting ? 'Mengirim Pengajuan...' : 'Kirim Pengajuan Upgrade B2B',
+                      style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+
+  Widget _buildB2BLockedCard(String featureTitle) {
+    final bool isPending = _b2bStatus == 'PENDING_PPL';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isPending ? AppColors.primaryTint : AppColors.tertiaryTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isPending ? LucideIcons.clock : LucideIcons.lock,
+                  size: 28,
+                  color: isPending ? AppColors.primaryDark : AppColors.tertiaryText,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '$featureTitle — Khusus Penjual B2B',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.neutral,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isPending
+                    ? 'Pengajuan upgrade Penjual B2B Anda sedang diperiksa oleh Penyuluh BPP. Etalase Retail Anda tetap berjalan normal.'
+                    : 'Akun Anda saat ini berstatus Penjual Retail. Ajukan verifikasi SK Poktan & kapasitas gudang untuk membuka fitur ini.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  color: AppColors.neutralMuted,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (!isPending)
+                ElevatedButton.icon(
+                  onPressed: _showB2BUpgradeModal,
+                  icon: const Icon(LucideIcons.badgeCheck, size: 16),
+                  label: Text(
+                    'Ajukan Upgrade ke Penjual B2B',
+                    style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -595,7 +941,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
               child: Text(
                 'Batal',
                 style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF64748B),
+                  color: AppColors.neutralMuted,
                 ),
               ),
             ),
@@ -684,16 +1030,10 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0F172A),
-        elevation: 0.5,
+      backgroundColor: AppColors.surfaceCanvas,
+      appBar: LapakTaniAppBar(
+        title: 'Etalase Mitra Tani',
         automaticallyImplyLeading: false,
-        title: Text(
-          'Etalase Toko Mitra Tani',
-          style: GoogleFonts.plusJakartaSans(fontSize: 16.5, fontWeight: FontWeight.w700),
-        ),
         actions: [
           IconButton(
             onPressed: () {
@@ -704,11 +1044,13 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ),
               );
             },
+            visualDensity: VisualDensity.compact,
             icon: const Icon(LucideIcons.messageSquare, size: 19, color: AppColors.primary),
             tooltip: 'Chat Pembeli',
           ),
           IconButton(
             onPressed: _showStoreSettingsDialog,
+            visualDensity: VisualDensity.compact,
             icon: const Icon(LucideIcons.settings, size: 19, color: AppColors.primary),
             tooltip: 'Pengaturan Toko & Min. Partai',
           ),
@@ -721,6 +1063,11 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ),
               );
             },
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             icon: const Icon(LucideIcons.externalLink, size: 14, color: AppColors.primary),
             label: Text(
               'Lihat Toko',
@@ -731,7 +1078,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -753,7 +1100,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
             padding: const EdgeInsets.all(16),
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: Row(
               children: [
@@ -761,7 +1108,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                   width: 50,
                   height: 50,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
+                    color: AppColors.primaryTint,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Center(
@@ -781,7 +1128,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F172A),
+                                color: AppColors.neutral,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -791,13 +1138,32 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                           const Icon(LucideIcons.badgeCheck, size: 16, color: AppColors.primary),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Performa Toko: 98% • 11.10 Ha Lahan Terdaftar',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          color: const Color(0xFF64748B),
-                        ),
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          LapakTaniStatusPill(
+                            label: _canAccessB2b
+                                ? 'Penjual B2B Terverifikasi'
+                                : 'Penjual Retail',
+                            backgroundColor: _canAccessB2b
+                                ? AppColors.primaryTint
+                                : AppColors.tertiaryTint,
+                            textColor: _canAccessB2b
+                                ? AppColors.primaryDark
+                                : AppColors.tertiaryText,
+                            fontSize: 10,
+                          ),
+                          Text(
+                            'Performa Toko: 98%',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              color: AppColors.neutralMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -810,7 +1176,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: _isStoreOpen ? const Color(0xFF16A34A) : const Color(0xFFEF4444),
+                        color: _isStoreOpen ? AppColors.primary : AppColors.error,
                       ),
                     ),
                     Switch(
@@ -834,17 +1200,118 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
             ),
           ),
 
+          if (!_canAccessB2b)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _b2bStatus == 'PENDING_PPL'
+                      ? AppColors.primaryBorder
+                      : AppColors.tertiaryBorder,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: _b2bStatus == 'PENDING_PPL'
+                          ? AppColors.primaryTint
+                          : AppColors.tertiaryTint,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      _b2bStatus == 'PENDING_PPL'
+                          ? LucideIcons.clock
+                          : LucideIcons.badgeCheck,
+                      size: 18,
+                      color: _b2bStatus == 'PENDING_PPL'
+                          ? AppColors.primaryDark
+                          : AppColors.tertiaryText,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _b2bStatus == 'PENDING_PPL'
+                              ? 'Upgrade Penjual B2B Sedang Diverifikasi PPL'
+                              : _b2bStatus == 'REJECTED'
+                                  ? 'Pengajuan B2B Ditolak — Ajukan Ulang'
+                                  : 'Upgrade ke Penjual B2B',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.neutral,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _b2bStatus == 'PENDING_PPL'
+                              ? 'Menunggu verifikasi SK Poktan/izin & gudang oleh Penyuluh.'
+                              : 'Buka serapan langsung panen Petani & jualan Lot Partai B2B.',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            color: AppColors.neutralMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (_b2bStatus != 'PENDING_PPL')
+                    ElevatedButton(
+                      onPressed: _showB2BUpgradeModal,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(
+                        'Upgrade B2B',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+
           // Tab Bar
           Container(
-            color: Colors.white,
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceCard,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
             child: TabBar(
               controller: _tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
               indicatorColor: AppColors.primary,
-              indicatorWeight: 3,
+              indicatorWeight: 2.5,
               labelColor: AppColors.primary,
-              unselectedLabelColor: const Color(0xFF64748B),
-              labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w700),
-              unselectedLabelStyle: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w500),
+              unselectedLabelColor: AppColors.neutralMuted,
+              labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
+              unselectedLabelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w500),
               tabs: const [
                 Tab(text: 'Katalog & Harga'),
                 Tab(text: 'Bursa Partai'),
@@ -873,11 +1340,10 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
 
   Widget _buildRetailCatalogView() {
     if (_retailProducts.isEmpty) {
-      return Center(
-        child: Text(
-          'Belum ada produk retail di etalase.',
-          style: GoogleFonts.plusJakartaSans(color: const Color(0xFF64748B)),
-        ),
+      return const LapakTaniEmptyState(
+        icon: LucideIcons.packageOpen,
+        title: 'Belum Ada Produk Retail',
+        subtitle: 'Tambahkan produk retail pertama Anda di etalase toko.',
       );
     }
 
@@ -917,13 +1383,13 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                           imageUrl,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) => Container(
-                            color: const Color(0xFFE2E8F0),
-                            child: const Icon(LucideIcons.image, color: Color(0xFF94A3B8)),
+                            color: AppColors.border,
+                            child: const Icon(LucideIcons.image, color: AppColors.neutralSubtle),
                           ),
                         )
                       : Container(
-                          color: const Color(0xFFE2E8F0),
-                          child: const Icon(LucideIcons.image, color: Color(0xFF94A3B8)),
+                          color: AppColors.border,
+                          child: const Icon(LucideIcons.image, color: AppColors.neutralSubtle),
                         ),
                 ),
               ),
@@ -937,10 +1403,54 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.neutral,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 3,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: (item['processing_state']?.toString() == 'MENTAH')
+                                ? AppColors.tertiaryTint
+                                : AppColors.primaryTint,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            (item['processing_state']?.toString() == 'MENTAH')
+                                ? 'MENTAH'
+                                : 'SIAP PAKAI',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: (item['processing_state']?.toString() == 'MENTAH')
+                                  ? AppColors.tertiaryText
+                                  : AppColors.primaryDark,
+                            ),
+                          ),
+                        ),
+                        if (item['catalog_channel'] != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceCanvas,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              item['catalog_channel'].toString(),
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.neutralMuted,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Row(
@@ -985,9 +1495,34 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 10.5,
-                        color: const Color(0xFF64748B),
+                        color: AppColors.neutralMuted,
                       ),
                     ),
+                    if (_canAccessB2b &&
+                        stock > 0 &&
+                        (item['catalog_channel']?.toString() == 'B2B_BID_LOT' ||
+                            item['catalog_channel']?.toString() == 'BOTH'))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: OutlinedButton.icon(
+                          onPressed: () => _handleConvertProductToRetail(item),
+                          icon: const Icon(LucideIcons.arrowRightLeft, size: 12),
+                          label: Text(
+                            'Alihkan Sisa Stok ke Retail',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.warning,
+                            side: const BorderSide(color: AppColors.accent),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -1031,22 +1566,321 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
     );
   }
 
-  Widget _buildWholesalePoolsView() {
-    if (_harvestPools.isEmpty) {
-      return Center(
-        child: Text(
-          'Belum ada bursa penawaran partai panen aktif.',
-          style: GoogleFonts.plusJakartaSans(color: const Color(0xFF64748B)),
+  Future<void> _handleConvertProductToRetail(Map<String, dynamic> item) async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'Alihkan Sisa Stok B2B ke Retail?',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
+        content: Text(
+          'Sisa stok "${item['title']}" akan dipasarkan ke katalog retail eceran (BOTH) agar seluruh panen terserap tanpa terbuang.',
+          style: GoogleFonts.plusJakartaSans(fontSize: 12.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Alihkan ke Retail'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      final res = await _apiService.convertProductRemainderToRetail(
+        item['id'].toString(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            res['message']?.toString() ?? 'Stok berhasil dialihkan ke etalase retail.',
+          ),
+          backgroundColor: AppColors.primary,
+        ),
+      );
+      await _loadCatalog();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal: $e'),
+          backgroundColor: AppColors.error,
         ),
       );
     }
+  }
 
-    return ListView.separated(
+  Future<void> _updateBidStatusAction(String bidId, String nextStatus) async {
+    try {
+      final res = await _apiService.updateB2BLotBidStatus(bidId, nextStatus);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            res['message']?.toString() ?? 'Status kontrak B2B diperbarui ($nextStatus).',
+          ),
+          backgroundColor: AppColors.primary,
+        ),
+      );
+      await _loadCatalog();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Widget _buildWholesalePoolsView() {
+    if (!_canAccessB2b) {
+      return _buildB2BLockedCard('Bursa Lot & Partai B2B');
+    }
+
+    if (_b2bLots.isEmpty && _b2bBids.isEmpty && _harvestPools.isEmpty) {
+      return const LapakTaniEmptyState(
+        icon: LucideIcons.layers,
+        title: 'Belum Ada Lot B2B Aktif',
+        subtitle: 'Belum ada lot Open-Bid B2B maupun bursa partai aktif.',
+      );
+    }
+
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
-      itemCount: _harvestPools.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final pool = _harvestPools[index];
+      children: [
+        if (_b2bBids.isNotEmpty) ...[
+          Text(
+            'Penawaran Lot B2B Masuk (Open-Bid & Escrow)',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primaryDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ..._b2bBids.map((bid) {
+            final bidId = bid['id'].toString();
+            final status = (bid['status'] ?? 'BID_PLACED').toString();
+            final qty = _toDouble(bid['bid_qty_kg']);
+            final price = _toDouble(bid['bid_price_per_kg']);
+            final fulfill = (bid['fulfillment_method'] ?? 'DIANTAR_PENJUAL').toString();
+            final traceMap = bid['source_farmer_traceability'] is Map
+                ? Map<String, dynamic>.from(bid['source_farmer_traceability'] as Map)
+                : null;
+            final srcFarmer =
+                (bid['source_farmer_name'] ?? traceMap?['farmer_name'])?.toString();
+            final srcVillage =
+                (bid['source_farmer_village'] ?? traceMap?['village_name'])?.toString();
+            final srcDate = bid['source_harvest_date_label']?.toString();
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: CustomSoftCard(
+                padding: const EdgeInsets.all(14),
+                borderRadius: BorderRadius.circular(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            bid['product_title']?.toString() ?? 'Lot Komoditas B2B',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceSoft,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            status,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${qty.toStringAsFixed(0)} kg @ Rp ${_currencyFormat.format(price)}/kg • Total Rp ${_currencyFormat.format(qty * price)}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Text(
+                      'Serah Terima: ${fulfill == 'DIAMBIL_SENDIRI' ? 'Diambil Sendiri' : 'Diantar Penjual'} • Pembeli: ${bid['buyer_name'] ?? bid['bidder_name'] ?? '-'}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    if (srcFarmer != null && srcFarmer.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryTint,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.primaryBorder),
+                        ),
+                        child: Text(
+                          'Ketertelusuran Sumber Asli (Post-Escrow): Petani $srcFarmer • ${srcVillage ?? 'Sumenep'} • Panen ${srcDate ?? '-'}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (status == 'BID_PLACED' || status == 'PENDING_BID')
+                          ElevatedButton(
+                            onPressed: () =>
+                                _updateBidStatusAction(bidId, 'ACCEPTED_READY_TO_PAY'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text('Terima Tawaran'),
+                          ),
+                        if (status == 'PAID_ESCROW')
+                          ElevatedButton(
+                            onPressed: () => _updateBidStatusAction(
+                              bidId,
+                              fulfill == 'DIAMBIL_SENDIRI'
+                                  ? 'READY_FOR_PICKUP'
+                                  : 'READY_FOR_DELIVERY',
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: Text(
+                              fulfill == 'DIAMBIL_SENDIRI'
+                                  ? 'Konfirmasi Siap Diambil'
+                                  : 'Konfirmasi Siap Dikirim',
+                            ),
+                          ),
+                        if (status == 'READY_FOR_DELIVERY' || status == 'READY_FOR_PICKUP')
+                          ElevatedButton(
+                            onPressed: () => _updateBidStatusAction(bidId, 'COMPLETED'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text('Selesaikan Serah Terima'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+        ],
+        if (_b2bLots.isNotEmpty) ...[
+          Text(
+            'Lot Bursa Partai B2B Aktif (Etalase Partai)',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primaryDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ..._b2bLots.map((lot) {
+            final state = (lot['processing_state'] ?? 'SIAP_PAKAI').toString();
+            final stock = _toDouble(lot['stock_kg'] ?? lot['stock']);
+            final wholesale = _toDouble(
+              lot['wholesale_price'],
+              _toDouble(lot['price_per_kg'] ?? lot['price']),
+            );
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: CustomSoftCard(
+                padding: const EdgeInsets.all(14),
+                borderRadius: BorderRadius.circular(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            lot['title']?.toString() ?? 'Lot B2B',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: state == 'MENTAH'
+                                ? AppColors.tertiaryTint
+                                : AppColors.primaryTint,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            state,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: state == 'MENTAH'
+                                  ? AppColors.tertiaryText
+                                  : AppColors.primaryDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Toko: ${lot['store_name'] ?? 'Penjual B2B Terverifikasi'} • Tersedia: ${stock.toStringAsFixed(0)} kg @ Rp ${_currencyFormat.format(wholesale)}/kg',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+        ],
+        ..._harvestPools.map((pool) {
         final String commodity = pool['commodity_name']?.toString() ?? 'Komoditas Partai';
         final double totalKg = _toDouble(pool['total_quota_kg'], 100.0);
         final double remainingKg = _toDouble(pool['remaining_quota_kg'], 50.0);
@@ -1057,133 +1891,157 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
         final String status = pool['status']?.toString() ?? 'open';
         final bool isSpilled = status == 'spilled_over';
 
-        return CustomSoftCard(
-          padding: const EdgeInsets.all(14),
-          borderRadius: BorderRadius.circular(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      commodity,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isSpilled
-                          ? const Color(0xFFFEF3C7)
-                          : const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      isSpilled ? 'Surplus Dialihkan ke Retail' : 'Bursa Aktif',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: isSpilled ? const Color(0xFFB45309) : const Color(0xFF16A34A),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Harga Borongan: Rp ${_currencyFormat.format(priceKg)} / kg • Target: $harvestDate',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Progress Bar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Terserap: ${_currencyFormat.format(takenKg)} / ${_currencyFormat.format(totalKg)} kg',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF1E293B),
-                    ),
-                  ),
-                  Text(
-                    'Sisa: ${_currencyFormat.format(remainingKg)} kg',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFFD97706),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  backgroundColor: const Color(0xFFE2E8F0),
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => WholesaleDetailScreen(pool: pool),
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: CustomSoftCard(
+            padding: const EdgeInsets.all(14),
+            borderRadius: BorderRadius.circular(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        commodity,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.neutral,
                         ),
-                      );
-                    },
-                    child: Text(
-                      'Pratinjau Pembeli',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF64748B),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isSpilled
+                            ? AppColors.tertiaryTint
+                            : AppColors.primaryTint,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isSpilled ? 'Surplus Dialihkan ke Retail' : 'Bursa Aktif',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: isSpilled ? AppColors.tertiaryText : AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Harga Borongan: Rp ${_currencyFormat.format(priceKg)} / kg • Target: $harvestDate',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    color: AppColors.neutralMuted,
                   ),
-                  const SizedBox(width: 8),
-                  if (remainingKg > 0 && !isSpilled)
-                    ElevatedButton.icon(
-                      onPressed: () => _handleSpillover(pool['id'].toString()),
-                      icon: const Icon(LucideIcons.arrowRightLeft, size: 14),
-                      label: Text(
-                        'Alihkan Sisa ke Retail',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD97706),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                const SizedBox(height: 12),
+                // Progress Bar
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Terserap: ${_currencyFormat.format(takenKg)} / ${_currencyFormat.format(totalKg)} kg',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.neutral,
+                        ),
                       ),
                     ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Sisa: ${_currencyFormat.format(remainingKg)} kg',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.tertiaryText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    backgroundColor: AppColors.border,
+                    valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => WholesaleDetailScreen(pool: pool),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Pratinjau Pembeli',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.neutralMuted,
+                          ),
+                        ),
+                      ),
+                      if (remainingKg > 0 && !isSpilled)
+                        ElevatedButton.icon(
+                          onPressed: () => _handleSpillover(pool['id'].toString()),
+                          icon: const Icon(LucideIcons.arrowRightLeft, size: 14),
+                          label: Text(
+                            'Alihkan Sisa ke Retail',
+                            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.tertiaryText,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
-      },
+      }),
+      ],
     );
   }
 
   Widget _buildHarvestAbsorptionView() {
+    if (!_canAccessB2b) {
+      return _buildB2BLockedCard('Serapan Panen Petani & Walk-in');
+    }
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
       children: [
@@ -1217,11 +2075,12 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: _showWalkInPurchaseModal,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.tertiary,
+                  foregroundColor: AppColors.neutral,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
@@ -1503,14 +2362,16 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
           final o = double.tryParse(opsCtrl.text) ?? 0;
           final net = (m - t - o).clamp(0, double.infinity);
 
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+              ),
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1654,6 +2515,7 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ],
               ),
             ),
+            ),
           );
         },
       ),
@@ -1675,17 +2537,20 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        builder: (ctx, setModalState) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Text(
                 'Pembelian Petani Tradisional (Walk-in)',
                 style: GoogleFonts.plusJakartaSans(
@@ -1776,6 +2641,8 @@ class _MitraStoreCatalogScreenState extends State<MitraStoreCatalogScreen>
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),

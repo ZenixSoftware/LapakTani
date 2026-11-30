@@ -9,13 +9,14 @@ import {
   markFertilizerReceivedByPpl,
   proposeFertilizerSubsidy,
   updateVillageStoreQuota,
-  verifyStoreApplication,
+  verifyB2BUpgrade,
   type FertilizerAllocationRecord,
   type PplForumPost,
   type StoreApplicationRecord,
   type VillageForumPost,
   type VillageQuotaRecord,
 } from '../services/api';
+import { PageHeader, StatePanel, SurfaceCard } from './ui/PagePrimitives';
 
 interface PenyuluhStoreAndForumHubProps {
   onShowToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -122,21 +123,33 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
   const handleVerifyStore = async (id: string, status: 'APPROVED' | 'REJECTED') => {
     setBusyId(id);
     try {
-      const updated = await verifyStoreApplication(
+      const updated = await verifyB2BUpgrade(
         id,
         status,
-        status === 'REJECTED' ? 'Perlu kelengkapan berkas pengelola toko desa.' : undefined
+        status === 'REJECTED' ? 'Perlu kelengkapan berkas verifikasi Penjual B2B.' : undefined
       );
-      setApplications((prev) => prev.map((a) => (a.id === id ? { ...a, status: updated.status } : a)));
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                status: updated.status,
+                b2b_status: updated.b2b_status,
+                is_b2b_verified: updated.is_b2b_verified,
+                admin_tier: updated.admin_tier,
+              }
+            : a
+        )
+      );
       onShowToast?.(
         status === 'APPROVED'
-          ? 'Pembukaan toko disetujui! Pemilik kini menjadi Admin Toko.'
-          : 'Pengajuan pembukaan toko ditolak.',
+          ? 'Upgrade disetujui! Akun kini berstatus Penjual B2B Terverifikasi.'
+          : 'Pengajuan upgrade Penjual B2B ditolak (Penjual tetap aktif di etalase Retail).',
         'success'
       );
       void loadAll();
     } catch (err) {
-      onShowToast?.(err instanceof Error ? err.message : 'Gagal memverifikasi toko.', 'error');
+      onShowToast?.(err instanceof Error ? err.message : 'Gagal memverifikasi upgrade B2B.', 'error');
     } finally {
       setBusyId(null);
     }
@@ -230,106 +243,208 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
 
   return (
     <div className="space-y-6">
-      {/* Header & Sub-tab Switcher */}
-      <div className="bg-gradient-to-r from-[#0D5136] to-[#166534] rounded-2xl p-6 text-white shadow-lg flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold tracking-wide uppercase mb-2">
-            BPP Kabupaten Sumenep · Tata Kelola Toko &amp; Forum
-          </span>
-          <h1 className="text-[20px] font-extrabold tracking-tight">
-            ACC Pembukaan Toko, Kuota Desa, Info Pupuk &amp; Forum Penyuluh
-          </h1>
-          <p className="text-[12.5px] text-emerald-100/90 mt-1">
-            Kelola kuota toko per desa, verifikasi calon Admin Toko, umumkan titik ambil pupuk di forum privat desa, dan koordinasi antar-PPL.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('toko')}
-            className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
-              activeSubTab === 'toko'
-                ? 'bg-[#22C55E] text-[#052e16]'
-                : 'bg-white/15 text-white hover:bg-white/25'
-            }`}
-          >
-            ACC Toko &amp; Kuota ({applications.filter((a) => a.status === 'PENDING_PPL').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('forum-desa')}
-            className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
-              activeSubTab === 'forum-desa'
-                ? 'bg-[#22C55E] text-[#052e16]'
-                : 'bg-white/15 text-white hover:bg-white/25'
-            }`}
-          >
-            Pupuk &amp; Forum Desa
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('antar-ppl')}
-            className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
-              activeSubTab === 'antar-ppl'
-                ? 'bg-[#22C55E] text-[#052e16]'
-                : 'bg-white/15 text-white hover:bg-white/25'
-            }`}
-          >
-            Forum Antar-Penyuluh
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="BPP Kabupaten Sumenep · Verifikasi B2B & Forum"
+        title="Verifikasi Upgrade Penjual B2B, Pupuk & Forum Penyuluh"
+        subtitle="Tinjau pengajuan upgrade Penjual B2B Terverifikasi (SK Poktan & kapasitas gudang), umumkan titik ambil pupuk, dan koordinasi antar-PPL."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('toko')}
+              className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
+                activeSubTab === 'toko'
+                  ? 'bg-lt-primary text-white shadow-sm'
+                  : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
+              }`}
+            >
+              Verifikasi Upgrade Penjual B2B (
+              {
+                applications.filter(
+                  (a) => a.b2b_status === 'PENDING_PPL' || a.status === 'PENDING_PPL'
+                ).length
+              }
+              )
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('forum-desa')}
+              className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
+                activeSubTab === 'forum-desa'
+                  ? 'bg-lt-primary text-white shadow-sm'
+                  : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
+              }`}
+            >
+              Pupuk &amp; Forum Desa
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('antar-ppl')}
+              className={`px-3.5 py-2 rounded-xl text-[12px] font-extrabold transition-all ${
+                activeSubTab === 'antar-ppl'
+                  ? 'bg-lt-primary text-white shadow-sm'
+                  : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border hover:text-lt-neutral'
+              }`}
+            >
+              Forum Antar-Penyuluh
+            </button>
+          </div>
+        }
+      />
 
       {isLoading && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-[13px] text-gray-500">
-          Memuat data pembukaan toko, kuota desa, pupuk subsidi, dan forum...
-        </div>
+        <StatePanel
+          variant="loading"
+          title="Memuat data pembukaan toko, kuota desa, pupuk subsidi, dan forum..."
+        />
       )}
 
-      {/* TAB 1: ACC Toko & Batas Kuota Toko Desa */}
+      {/* TAB 1: Verifikasi Upgrade Penjual B2B */}
       {!isLoading && activeSubTab === 'toko' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 shadow-sm">
-            <h2 className="text-[15px] font-extrabold text-gray-900">
-              Pengaturan Kuota Toko Per Desa
-            </h2>
-            <p className="text-[12px] text-gray-500">
-              Aktifkan pembatasan jumlah toko per desa agar persaingan sehat &amp; logistik tertata.
-            </p>
+          <SurfaceCard
+            className="lg:col-span-8"
+            noPadding
+            title="Verifikasi Upgrade Penjual B2B"
+            subtitle="Penjual Retail aktif instan; persetujuan B2B membuka akses serapan panen petani & lelang lot partai."
+            headerRight={
+              <span className="px-2.5 py-1 rounded-full bg-lt-primary-tint text-lt-primary text-[11px] font-bold">
+                {
+                  applications.filter(
+                    (a) => a.b2b_status === 'PENDING_PPL' || a.status === 'PENDING_PPL'
+                  ).length
+                }{' '}
+                Menunggu
+              </span>
+            }
+          >
+            <div className="divide-y divide-lt-surface-canvas">
+              {applications.length === 0 ? (
+                <StatePanel
+                  compact
+                  variant="empty"
+                  title="Belum ada pengajuan upgrade Penjual B2B saat ini."
+                />
+              ) : (
+                applications.map((app) => {
+                  const isPending =
+                    app.b2b_status === 'PENDING_PPL' || app.status === 'PENDING_PPL';
+                  const displayB2bStatus =
+                    app.b2b_status && app.b2b_status !== 'NONE'
+                      ? app.b2b_status
+                      : app.admin_tier === 'B2B_OFFTAKER' && app.status === 'APPROVED'
+                        ? 'APPROVED'
+                        : 'RETAIL_ONLY';
+
+                  return (
+                    <div
+                      key={app.id}
+                      className="p-4 flex flex-wrap items-center justify-between gap-4 hover:bg-lt-surface-canvas/50 transition-colors"
+                    >
+                      <div className="space-y-1 flex-1 min-w-[240px]">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-extrabold text-[14px] text-lt-neutral">
+                            {app.nama_toko}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-lt-primary-tint text-lt-primary text-[10px] font-extrabold">
+                            {app.tipe_pengelola}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                              displayB2bStatus === 'APPROVED'
+                                ? 'bg-lt-primary-tint text-lt-primary-dark'
+                                : displayB2bStatus === 'REJECTED'
+                                  ? 'bg-lt-error-tint text-lt-error'
+                                  : isPending
+                                    ? 'bg-lt-tertiary-tint text-lt-tertiary-text'
+                                    : 'bg-lt-surface-canvas text-lt-neutral-muted border border-lt-border'
+                            }`}
+                          >
+                            {displayB2bStatus === 'APPROVED'
+                              ? 'PENJUAL B2B TERVERIFIKASI'
+                              : displayB2bStatus === 'REJECTED'
+                                ? 'B2B DITOLAK (TETAP RETAIL)'
+                                : isPending
+                                  ? 'PENDING VERIFIKASI B2B'
+                                  : 'PENJUAL RETAIL'}
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-lt-neutral-muted">
+                          Pemilik: {app.applicant_name || app.user_id} · Desa{' '}
+                          {app.resolved_village_name || app.village_name} ({app.postal_code || '69471'}) · Gudang:{' '}
+                          {Number(app.kapasitas_gudang_kg || 0).toLocaleString('id-ID')} kg
+                        </p>
+                        <p className="text-[11px] text-lt-neutral-muted">
+                          NIK: {app.nik || '-'} · HP: {app.no_hp || '-'} · Berkas:{' '}
+                          {app.dokumen_syarat_url || '-'}
+                        </p>
+                      </div>
+                      {isPending && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyId === app.id}
+                            onClick={() => void handleVerifyStore(app.id, 'REJECTED')}
+                            className="px-3 py-1.5 rounded-xl border border-lt-error-border text-lt-error text-[12px] font-bold hover:bg-lt-error-tint"
+                          >
+                            Tolak B2B
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === app.id}
+                            onClick={() => void handleVerifyStore(app.id, 'APPROVED')}
+                            className="px-3.5 py-1.5 rounded-xl bg-lt-primary-dark hover:bg-lt-primary text-white text-[12px] font-extrabold"
+                          >
+                            ACC Penjual B2B
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </SurfaceCard>
+
+          <SurfaceCard
+            className="lg:col-span-4 self-start"
+            bodyClassName="space-y-4"
+            title="Konfigurasi Wilayah Desa (Opsional)"
+            subtitle="Penjual Retail bebas membuka toko tanpa batas kuota. Atur parameter desa binaan di bawah ini bila diperlukan."
+          >
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Pilih Desa Binaan</label>
+              <label className="block text-[11px] font-bold text-lt-neutral-muted mb-1">Pilih Desa Binaan</label>
               <select
                 value={selectedVillageId}
                 onChange={(e) => handleSelectVillage(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[12.5px]"
+                className="w-full px-3 py-2 rounded-xl border border-lt-neutral-border text-[12.5px]"
               >
                 {villages.map((v) => (
                   <option key={v.id} value={v.id}>
-                    Desa {v.name} (Kec. {v.district_name}) — {v.approved_stores_count}/
-                    {v.is_store_quota_enabled ? v.max_stores_quota : '∞'} Toko
+                    Desa {v.name} (Kec. {v.district_name}) — {v.approved_stores_count} Penjual
                   </option>
                 ))}
               </select>
             </div>
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0] cursor-pointer">
+            <label className="flex items-center justify-between p-3 rounded-xl bg-lt-surface-canvas border border-lt-border cursor-pointer">
               <div>
-                <div className="text-[12.5px] font-bold text-gray-900">
-                  Aktifkan Batas Kuota Toko
+                <div className="text-[12.5px] font-bold text-lt-neutral">
+                  Catatan Batas Kuota B2B
                 </div>
-                <div className="text-[11px] text-gray-500">
-                  Blokir pengajuan jika toko aktif mencapai batas
+                <div className="text-[11px] text-lt-neutral-muted">
+                  Tampilkan referensi kuota B2B desa
                 </div>
               </div>
               <input
                 type="checkbox"
                 checked={quotaEnabled}
                 onChange={(e) => setQuotaEnabled(e.target.checked)}
-                className="w-4 h-4 accent-[#166534]"
+                className="w-4 h-4 accent-lt-primary"
               />
             </label>
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                Maksimal Toko Aktif di Desa
+              <label className="block text-[11px] font-bold text-lt-neutral-muted mb-1">
+                Target Kuota B2B Referensi
               </label>
               <input
                 type="number"
@@ -337,83 +452,18 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 max={50}
                 value={maxQuotaInput}
                 onChange={(e) => setMaxQuotaInput(Number(e.target.value) || 1)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[12.5px]"
+                className="w-full px-3 py-2 rounded-xl border border-lt-neutral-border text-[12.5px]"
               />
             </div>
             <button
               type="button"
               disabled={busyId === 'quota'}
               onClick={() => void handleSaveQuota()}
-              className="w-full py-2.5 rounded-xl bg-[#0D5136] hover:bg-[#166534] text-white text-[12.5px] font-extrabold"
+              className="w-full py-2.5 rounded-xl bg-lt-primary-dark hover:bg-lt-primary text-white text-[12.5px] font-extrabold"
             >
-              {busyId === 'quota' ? 'Menyimpan...' : 'Simpan Pengaturan Kuota'}
+              {busyId === 'quota' ? 'Menyimpan...' : 'Simpan Konfigurasi Desa'}
             </button>
-          </div>
-
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAF9] flex items-center justify-between">
-              <h2 className="text-[14.5px] font-extrabold text-gray-900">
-                Antrean Pengajuan Pembukaan Toko (2 Tahap)
-              </h2>
-              <span className="text-[11px] font-bold text-[#166534]">
-                {applications.length} Pengajuan
-              </span>
-            </div>
-            <div className="divide-y divide-[#F1F5F9]">
-              {applications.map((app) => (
-                <div key={app.id} className="p-4 flex flex-wrap items-center justify-between gap-4">
-                  <div className="space-y-1 flex-1 min-w-[240px]">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-extrabold text-[14px] text-gray-900">
-                        {app.nama_toko}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#166534] text-[10px] font-extrabold">
-                        {app.tipe_pengelola}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          app.status === 'APPROVED'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : app.status === 'REJECTED'
-                              ? 'bg-rose-100 text-rose-700'
-                              : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {app.status}
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-gray-600">
-                      Pemohon: {app.applicant_name || app.user_id} · Desa{' '}
-                      {app.resolved_village_name || app.village_name} ({app.postal_code || '69471'}) · Min. Partai Default: {app.default_min_wholesale_kg} kg
-                    </p>
-                    <p className="text-[11px] text-gray-500">
-                      NIK: {app.nik || '-'} · HP: {app.no_hp || '-'} · {app.alamat_lengkap || ''}
-                    </p>
-                  </div>
-                  {app.status === 'PENDING_PPL' && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busyId === app.id}
-                        onClick={() => void handleVerifyStore(app.id, 'REJECTED')}
-                        className="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 text-[12px] font-bold hover:bg-rose-50"
-                      >
-                        Tolak
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === app.id}
-                        onClick={() => void handleVerifyStore(app.id, 'APPROVED')}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#0D5136] hover:bg-[#166534] text-white text-[12px] font-extrabold"
-                      >
-                        ACC Buka Toko
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          </SurfaceCard>
         </div>
       )}
 
@@ -421,15 +471,15 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
       {!isLoading && activeSubTab === 'forum-desa' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-5">
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3 shadow-sm">
+            <SurfaceCard bodyClassName="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-[14.5px] font-extrabold text-gray-900">
+                <h2 className="text-[14.5px] font-extrabold text-lt-neutral">
                   Konfirmasi Pupuk Dari Dinas Pertanian
                 </h2>
                 <select
                   value={selectedVillageId}
                   onChange={(e) => handleSelectVillage(Number(e.target.value))}
-                  className="px-2.5 py-1 rounded-lg border border-gray-300 text-[11.5px] font-bold"
+                  className="px-2.5 py-1 rounded-lg border border-lt-neutral-border text-[11.5px] font-bold"
                 >
                   {villages.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -440,16 +490,16 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
               </div>
               <div className="space-y-2.5">
                 {fertilizers.map((f) => (
-                  <div key={f.id} className="p-3 rounded-xl bg-[#F8FAF9] border border-[#E2E8F0] space-y-1.5">
+                  <div key={f.id} className="p-3 rounded-xl bg-lt-surface-canvas border border-lt-border space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[12.5px] text-[#0D5136]">
+                      <span className="font-bold text-[12.5px] text-lt-neutral">
                         Desa {f.village_name} · {f.jenis_pupuk} ({f.jumlah_ton} Ton)
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-white border text-[10px] font-extrabold">
+                      <span className="px-2 py-0.5 rounded-full bg-lt-surface-card border border-lt-border text-[10px] font-extrabold">
                         {f.status}
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-600">
+                    <p className="text-[11px] text-lt-neutral-muted">
                       Titik Ambil: {f.titik_ambil_desa || 'Balai Poktan'}
                     </p>
                     {f.status === 'DIKIRIM_DINAS' && (
@@ -457,7 +507,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                         type="button"
                         disabled={busyId === f.id}
                         onClick={() => void handleMarkReceived(f)}
-                        className="mt-1 px-3 py-1.5 rounded-lg bg-[#0D5136] text-white text-[11px] font-bold"
+                        className="mt-1 px-3 py-1.5 rounded-lg bg-lt-primary-dark text-white text-[11px] font-bold"
                       >
                         Tandai Diterima Desa &amp; Umumkan ke Petani
                       </button>
@@ -466,7 +516,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 ))}
               </div>
               <form onSubmit={handleProposeFertilizer} className="pt-3 border-t space-y-2">
-                <div className="text-[12px] font-extrabold text-gray-800">
+                <div className="text-[12px] font-extrabold text-lt-neutral">
                   Ajukan Kebutuhan Pupuk Baru ke Dinas
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -475,7 +525,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                     value={fertKind}
                     onChange={(e) => setFertKind(e.target.value)}
                     placeholder="Jenis pupuk"
-                    className="col-span-2 px-2.5 py-1.5 rounded-lg border border-gray-300 text-[12px]"
+                    className="col-span-2 px-2.5 py-1.5 rounded-lg border border-lt-neutral-border text-[12px]"
                   />
                   <input
                     type="number"
@@ -483,7 +533,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                     value={fertTon}
                     onChange={(e) => setFertTon(e.target.value)}
                     placeholder="Ton"
-                    className="px-2.5 py-1.5 rounded-lg border border-gray-300 text-[12px]"
+                    className="px-2.5 py-1.5 rounded-lg border border-lt-neutral-border text-[12px]"
                   />
                 </div>
                 <input
@@ -491,34 +541,31 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                   value={fertReason}
                   onChange={(e) => setFertReason(e.target.value)}
                   placeholder="Alasan kebutuhan lapangan..."
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-[12px]"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-lt-neutral-border text-[12px]"
                 />
                 <button
                   type="submit"
                   disabled={busyId === 'propose-fert'}
-                  className="w-full py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-white text-[12px] font-extrabold"
+                  className="w-full py-2 rounded-xl bg-lt-primary hover:bg-lt-primary-dark text-white text-[12px] font-bold transition-colors"
                 >
                   Kirim Usulan ke Dinas
                 </button>
               </form>
-            </div>
+            </SurfaceCard>
           </div>
 
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 shadow-sm">
-            <div>
-              <h2 className="text-[15px] font-extrabold text-gray-900">
-                Forum Privat Petani &amp; PPL (Khusus Desa Terpilih)
-              </h2>
-              <p className="text-[11.5px] text-gray-500">
-                Hanya petani di `village_id` terkait yang menerima siaran lokasi ambil pupuk &amp; diskusi ini.
-              </p>
-            </div>
-            <form onSubmit={handlePublishVillagePost} className="p-4 rounded-xl bg-[#F0FDF4] border border-emerald-200 space-y-2.5">
+          <SurfaceCard
+            className="lg:col-span-7"
+            bodyClassName="space-y-4"
+            title="Forum Privat Petani & PPL (Khusus Desa Terpilih)"
+            subtitle="Hanya petani di `village_id` terkait yang menerima siaran lokasi ambil pupuk & diskusi ini."
+          >
+            <form onSubmit={handlePublishVillagePost} className="p-4 rounded-xl bg-lt-primary-tint border border-lt-primary-border space-y-2.5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 <select
                   value={vfCategory}
                   onChange={(e) => setVfCategory(e.target.value as typeof vfCategory)}
-                  className="px-3 py-2 rounded-lg border border-emerald-200 text-[12px] bg-white font-bold"
+                  className="px-3 py-2 rounded-lg border border-lt-primary-border text-[12px] bg-lt-surface-card font-bold"
                 >
                   <option value="INFO_PUPUK">Pengumuman Titik Ambil Pupuk</option>
                   <option value="ARAHAN_TANAM">Arahan Tanam &amp; Dosis</option>
@@ -531,7 +578,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                     value={vfPickupPoint}
                     onChange={(e) => setVfPickupPoint(e.target.value)}
                     placeholder="Lokasi titik ambil pupuk di desa"
-                    className="px-3 py-2 rounded-lg border border-emerald-200 text-[12px] bg-white"
+                    className="px-3 py-2 rounded-lg border border-lt-primary-border text-[12px] bg-lt-surface-card"
                   />
                 )}
               </div>
@@ -540,19 +587,19 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
                 value={vfTitle}
                 onChange={(e) => setVfTitle(e.target.value)}
                 placeholder="Judul pengumuman / arahan desa..."
-                className="w-full px-3 py-2 rounded-lg border border-emerald-200 text-[12.5px] bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-lt-primary-border text-[12.5px] bg-lt-surface-card"
               />
               <textarea
                 rows={2}
                 value={vfBody}
                 onChange={(e) => setVfBody(e.target.value)}
                 placeholder="Tulis instruksi jadwal ambil pupuk, syarat Poktan, atau solusi hama..."
-                className="w-full px-3 py-2 rounded-lg border border-emerald-200 text-[12.5px] bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-lt-primary-border text-[12.5px] bg-lt-surface-card"
               />
               <button
                 type="submit"
                 disabled={busyId === 'vf-post'}
-                className="px-4 py-2 rounded-xl bg-[#0D5136] text-white text-[12px] font-extrabold"
+                className="px-4 py-2 rounded-xl bg-lt-primary-dark text-white text-[12px] font-extrabold"
               >
                 Kirim ke Forum Privat Desa
               </button>
@@ -560,37 +607,37 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
 
             <div className="space-y-2.5 max-h-[360px] overflow-y-auto">
               {villagePosts.map((post) => (
-                <div key={post.id} className="p-3.5 rounded-xl border border-[#E2E8F0] space-y-1">
+                <div key={post.id} className="p-3.5 rounded-xl border border-lt-border space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#166534] text-[10px] font-extrabold">
+                    <span className="px-2 py-0.5 rounded-md bg-lt-primary-tint text-lt-primary text-[10px] font-extrabold">
                       {post.kategori} · Desa {post.village_name}
                     </span>
-                    <span className="text-[10.5px] text-gray-500">
+                    <span className="text-[10.5px] text-lt-neutral-muted">
                       {post.author_name} ({post.author_role})
                     </span>
                   </div>
-                  <h4 className="font-extrabold text-[13px] text-gray-900">{post.judul}</h4>
-                  <p className="text-[12px] text-gray-700">{post.isi_pesan}</p>
+                  <h4 className="font-extrabold text-[13px] text-lt-neutral">{post.judul}</h4>
+                  <p className="text-[12px] text-lt-neutral">{post.isi_pesan}</p>
                   {post.titik_ambil_pupuk && (
-                    <div className="text-[11px] font-bold text-[#0D5136] pt-1">
+                    <div className="text-[11px] font-bold text-lt-neutral pt-1">
                       Lokasi Ambil Pupuk: {post.titik_ambil_pupuk}
                     </div>
                   )}
                 </div>
               ))}
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       )}
 
       {/* TAB 3: Forum Khusus Antar-Penyuluh */}
       {!isLoading && activeSubTab === 'antar-ppl' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handlePublishPplPost} className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3 shadow-sm">
-            <h2 className="text-[15px] font-extrabold text-gray-900">
+          <form onSubmit={handlePublishPplPost} className="lg:col-span-5 bg-lt-surface-card rounded-xl border border-lt-border p-5 space-y-3 shadow-sm">
+            <h2 className="text-[15px] font-extrabold text-lt-neutral">
               Forum Khusus Antar-Penyuluh Lintas Desa
             </h2>
-            <p className="text-[12px] text-gray-500">
+            <p className="text-[12px] text-lt-neutral-muted">
               Eksklusif PPL untuk berbagi penanganan kasus pH asam, salinitas pesisir, &amp; OPT antar kecamatan.
             </p>
             <input
@@ -598,7 +645,7 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
               value={pplTopic}
               onChange={(e) => setPplTopic(e.target.value)}
               placeholder="Topik diskusi lapangan..."
-              className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[12.5px]"
+              className="w-full px-3 py-2 rounded-xl border border-lt-neutral-border text-[12.5px]"
               required
             />
             <input
@@ -606,14 +653,14 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
               value={pplCommodity}
               onChange={(e) => setPplCommodity(e.target.value)}
               placeholder="Komoditas terkait"
-              className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[12.5px]"
+              className="w-full px-3 py-2 rounded-xl border border-lt-neutral-border text-[12.5px]"
             />
             <textarea
               rows={3}
               value={pplDiscussion}
               onChange={(e) => setPplDiscussion(e.target.value)}
               placeholder="Deskripsi kondisi lahan atau serangan hama..."
-              className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[12.5px]"
+              className="w-full px-3 py-2 rounded-xl border border-lt-neutral-border text-[12.5px]"
               required
             />
             <textarea
@@ -621,12 +668,12 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
               value={pplRemedy}
               onChange={(e) => setPplRemedy(e.target.value)}
               placeholder="Rekomendasi teknis yang berhasil diterapkan (opsional)..."
-              className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[12.5px]"
+              className="w-full px-3 py-2 rounded-xl border border-lt-neutral-border text-[12.5px]"
             />
             <button
               type="submit"
               disabled={busyId === 'ppl-post'}
-              className="w-full py-2.5 rounded-xl bg-[#0D5136] hover:bg-[#166534] text-white text-[12.5px] font-extrabold"
+              className="w-full py-2.5 rounded-xl bg-lt-primary-dark hover:bg-lt-primary text-white text-[12.5px] font-extrabold"
             >
               Bagikan ke Forum Antar-Penyuluh
             </button>
@@ -634,19 +681,19 @@ export const PenyuluhStoreAndForumHub: React.FC<PenyuluhStoreAndForumHubProps> =
 
           <div className="lg:col-span-7 space-y-3">
             {pplPosts.map((post) => (
-              <div key={post.id} className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-2 shadow-sm">
+              <div key={post.id} className="bg-lt-surface-card rounded-xl border border-lt-border p-4 space-y-2 shadow-sm">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#166534] text-[10.5px] font-extrabold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-lt-primary-tint text-lt-primary text-[10.5px] font-extrabold">
                     {post.komoditas} · {post.bpp_kecamatan}
                   </span>
-                  <span className="text-[11px] font-semibold text-gray-500">
+                  <span className="text-[11px] font-semibold text-lt-neutral-muted">
                     {post.penyuluh_name}
                   </span>
                 </div>
-                <h3 className="font-extrabold text-[14px] text-gray-900">{post.topik}</h3>
-                <p className="text-[12.5px] text-gray-700 leading-relaxed">{post.isi_diskusi}</p>
+                <h3 className="font-extrabold text-[14px] text-lt-neutral">{post.topik}</h3>
+                <p className="text-[12.5px] text-lt-neutral leading-relaxed">{post.isi_diskusi}</p>
                 {post.rekomendasi_teknis && (
-                  <div className="p-2.5 rounded-xl bg-[#F0FDF4] border border-emerald-200 text-[11.5px] text-[#0D5136]">
+                  <div className="p-2.5 rounded-xl bg-lt-primary-tint border border-lt-primary-border text-[11.5px] text-lt-neutral">
                     <span className="font-extrabold">Rekomendasi Teknis:</span> {post.rekomendasi_teknis}
                   </div>
                 )}
