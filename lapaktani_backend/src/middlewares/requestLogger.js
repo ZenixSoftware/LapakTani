@@ -13,12 +13,8 @@ const requestLogger = (req, res, next) => {
   req.id = requestId;
   res.setHeader('X-Request-Id', requestId);
 
-  const clientIp = (
-    req.headers['x-forwarded-for'] ||
-    req.socket?.remoteAddress ||
-    req.ip ||
-    '127.0.0.1'
-  ).split(',')[0].trim();
+  // req.ip honours X-Forwarded-For only from trusted proxies (see 'trust proxy' in server.js)
+  const clientIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
 
   const timestamp = new Date().toISOString();
   console.log(`[REQ ${requestId}] --> ${req.method} ${req.originalUrl || req.url} from ${clientIp} [${timestamp}]`);

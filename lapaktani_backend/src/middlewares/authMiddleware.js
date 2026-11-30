@@ -19,7 +19,24 @@ const ROLE_NAME_TO_ID = {
   superadmin: 6
 };
 
-const getJwtSecret = () => process.env.JWT_SECRET || 'lapaktani_secret_2026';
+const MIN_JWT_SECRET_LENGTH = 32;
+const KNOWN_WEAK_JWT_SECRETS = new Set(['lapaktani_secret_2026', 'your_jwt_secret_key_here']);
+
+const getJwtSecret = () => {
+  const secret = String(process.env.JWT_SECRET || '').trim();
+  if (secret.length < MIN_JWT_SECRET_LENGTH || KNOWN_WEAK_JWT_SECRETS.has(secret)) {
+    throw new Error(
+      `JWT_SECRET wajib di-set (minimal ${MIN_JWT_SECRET_LENGTH} karakter acak, bukan nilai contoh). ` +
+        "Buat dengan: node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\""
+    );
+  }
+  return secret;
+};
+
+/** Throws at startup if JWT_SECRET is missing or weak. */
+const assertJwtConfigured = () => {
+  getJwtSecret();
+};
 
 /**
  * Sign a multi-role JWT across the 6 LapakTani roles (petani, penyuluh, admin, pembeli, dinas, superadmin)
@@ -48,7 +65,7 @@ const signUserToken = (userPayload = {}, options = {}) => {
  * Verify a raw JWT string and return the decoded payload
  */
 const verifyRawToken = (token) => {
-  return jwt.verify(token, getJwtSecret());
+  return jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
 };
 
 const verifyToken = (req, res, next) => {
@@ -141,6 +158,7 @@ module.exports = {
   requireRole,
   signUserToken,
   verifyRawToken,
+  assertJwtConfigured,
   ROLE_ID_MAP,
   ROLE_NAME_TO_ID
 };

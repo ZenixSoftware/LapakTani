@@ -148,6 +148,11 @@ const register = async (req, res) => {
 
 const ROLE_ID_TO_NAME = ROLE_ID_MAP;
 
+// Demo alias passwords are OFF unless ENABLE_DEMO_ALIAS_LOGIN=true (local presentation only — never in production).
+const DEMO_ALIAS_LOGIN_ENABLED =
+  String(process.env.ENABLE_DEMO_ALIAS_LOGIN || '').trim().toLowerCase() === 'true' &&
+  String(process.env.NODE_ENV || '').trim().toLowerCase() !== 'production';
+
 const DEMO_ALIAS_PASSWORDS = {
   'superadmin@lapaktani.id': 'superadmin123',
   'penyuluh@lapaktani.id': 'penyuluh123',
@@ -202,7 +207,7 @@ const login = async (req, res) => {
     let isMatch = await bcrypt.compare(password, user.password_hash);
 
     // Allow documented role-alias demo passwords only for seeded demo accounts still using the default 'password123' hash
-    if (!isMatch && DEMO_ALIAS_PASSWORDS[cleanEmail] === password) {
+    if (!isMatch && DEMO_ALIAS_LOGIN_ENABLED && DEMO_ALIAS_PASSWORDS[cleanEmail] === password) {
       isMatch = await bcrypt.compare('password123', user.password_hash);
     }
 

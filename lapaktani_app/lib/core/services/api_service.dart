@@ -30,25 +30,53 @@ class ApiService {
 
   final http.Client _client = http.Client();
 
+  /// Plaintext SharedPreferences keys used by older builds to store the JWT.
+  static const List<String> _legacyTokenKeys = [
+    tokenKey,
+    'lapaktani_token',
+    'token',
+    'auth_token',
+  ];
+
+  Future<void> _removeLegacyPlaintextTokens(SharedPreferences prefs) async {
+    for (final key in _legacyTokenKeys) {
+      await prefs.remove(key);
+    }
+  }
+
+  /// Reads the JWT from secure storage (Keychain / EncryptedSharedPreferences).
+  /// Tokens left in plaintext SharedPreferences by older builds are moved into
+  /// secure storage once and then deleted. Plaintext is only used as a last
+  /// resort when secure storage is unavailable on this platform.
   Future<String?> getToken() async {
+    bool secureStorageAvailable = true;
     try {
       final secureToken = await _secureStorage.read(key: tokenKey);
       if (secureToken != null && secureToken.isNotEmpty) {
         return secureToken;
       }
-    } catch (_) {}
+    } catch (_) {
+      secureStorageAvailable = false;
+    }
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final legacyToken = prefs.getString(tokenKey) ??
-          prefs.getString('lapaktani_token') ??
-          prefs.getString('token') ??
-          prefs.getString('auth_token');
-
-      if (legacyToken != null && legacyToken.isNotEmpty) {
-        await _secureStorage.write(key: tokenKey, value: legacyToken);
-        return legacyToken;
+      String? legacyToken;
+      for (final key in _legacyTokenKeys) {
+        final value = prefs.getString(key);
+        if (value != null && value.isNotEmpty) {
+          legacyToken = value;
+          break;
+        }
       }
+
+      if (legacyToken != null && secureStorageAvailable) {
+        try {
+          await _secureStorage.write(key: tokenKey, value: legacyToken);
+          await _removeLegacyPlaintextTokens(prefs);
+        } catch (_) {}
+      }
+      return legacyToken;
     } catch (_) {}
 
     return null;
@@ -57,13 +85,17 @@ class ApiService {
   Future<void> saveToken(String token) async {
     try {
       await _secureStorage.write(key: tokenKey, value: token);
-    } catch (_) {}
+      final prefs = await SharedPreferences.getInstance();
+      await _removeLegacyPlaintextTokens(prefs);
+      return;
+    } catch (e) {
+      debugPrint('[ApiService] Secure storage unavailable, using fallback: $e');
+    }
 
+    // Fallback only when secure storage fails on this platform.
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(tokenKey, token);
-      await prefs.setString('lapaktani_token', token);
-      await prefs.setString('auth_token', token);
     } catch (_) {}
   }
 

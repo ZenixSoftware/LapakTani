@@ -152,7 +152,9 @@ const chargeMidtrans = async (req, res) => {
  */
 const handleMidtransWebhook = async (req, res) => {
   const { order_id, status_code, gross_amount, signature_key } = req.body || {};
-  console.log('[MIDTRANS-WEBHOOK] Received callback payload:', JSON.stringify(req.body));
+  console.log(
+    `[MIDTRANS-WEBHOOK] Received callback order_id=${order_id} status=${req.body?.transaction_status} code=${status_code}`
+  );
 
   const orderId = order_id;
   const transactionStatus = String(req.body?.transaction_status || '').toLowerCase();
@@ -172,8 +174,16 @@ const handleMidtransWebhook = async (req, res) => {
     .update(`${order_id}${status_code}${gross_amount}${serverKey}`)
     .digest('hex');
 
-  if (mySignature.toLowerCase() !== (signature_key || '').toLowerCase()) {
-    console.error(`[MIDTRANS-WEBHOOK] Signature mismatch for ${order_id}. Expected: ${mySignature}, Got: ${signature_key}`);
+  const expectedBuf = Buffer.from(mySignature.toLowerCase(), 'utf8');
+  const providedBuf = Buffer.from(String(signature_key || '').toLowerCase(), 'utf8');
+  const signatureValid =
+    Boolean(serverKey) &&
+    expectedBuf.length === providedBuf.length &&
+    crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+  if (!signatureValid) {
+    // Never log the expected signature: it is a valid forgery token for this payload.
+    console.error(`[MIDTRANS-WEBHOOK] Signature mismatch for ${order_id}.`);
     return res.status(403).json({ success: false, message: 'Invalid signature' });
   }
 

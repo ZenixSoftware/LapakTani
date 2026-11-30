@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const { CIPHER_PREFIX, encryptData, decryptData } = require('./encryption');
+const { CIPHER_PREFIX_V1, isEncrypted, encryptData, decryptData, reencryptLegacyValue } = require('./encryption');
 const {
   AI_PROVIDERS,
   validateProvider,
@@ -104,6 +104,33 @@ async function ensureSystemSettingsTable() {
   }
 }
 
+/**
+ * One-time migration: re-encrypt legacy AES-256-CBC (enc:v1) secrets to AES-256-GCM (enc:v2)
+ * under the dedicated ENCRYPTION_SECRET. Safe to run on every startup.
+ */
+async function reencryptLegacySecrets() {
+  await ensureSystemSettingsTable();
+  const [rows] = await pool.query(
+    'SELECT setting_key, setting_value FROM system_settings WHERE setting_value LIKE ?',
+    [`${CIPHER_PREFIX_V1}%`]
+  );
+  let migrated = 0;
+  for (const row of rows) {
+    const upgraded = reencryptLegacyValue(row.setting_value);
+    if (upgraded && upgraded !== row.setting_value) {
+      await pool.query('UPDATE system_settings SET setting_value = ? WHERE setting_key = ?', [upgraded, row.setting_key]);
+      migrated += 1;
+    } else {
+      console.warn(`[SETTINGS] Secret '${row.setting_key}' (enc:v1) tidak dapat didekripsi dengan kunci lama; set ulang lewat panel Super Admin.`);
+    }
+  }
+  if (migrated > 0) {
+    cachedRowsMap = null;
+    console.log(`[SETTINGS] ${migrated} secret dimigrasi dari AES-256-CBC (v1) ke AES-256-GCM (v2).`);
+  }
+  return migrated;
+}
+
 async function loadSettingsRowsMap() {
   if (cachedRowsMap && Date.now() - cachedAt < SETTINGS_CACHE_TTL_MS) {
     return cachedRowsMap;
@@ -134,7 +161,7 @@ function resolveGeminiFromMap(rowsMap, env = process.env) {
     try {
       const decrypted = decryptData(dbRow.setting_value);
       // Guard: if decryption returned raw ciphertext, treat as unreadable instead of leaking
-      dbKey = decrypted && !String(decrypted).startsWith(CIPHER_PREFIX)
+      dbKey = decrypted && !isEncrypted(decrypted)
         ? String(decrypted).trim()
         : '';
     } catch (_) {
@@ -210,7 +237,7 @@ function buildAdminSettingsView(rowsMap = {}, env = process.env) {
     security_status: {
       gateway_api_key_enforced: true,
       gateway_key_algorithm: 'crypto.timingSafeEqual (256-bit X-API-Key)',
-      secret_encryption: 'AES-256-CBC (16-byte random IV)',
+      secret_encryption: 'AES-256-GCM (12-byte random IV, 128-bit auth tag)',
       rbac_scope: 'Super Admin Only (Role 6)',
     },
   };
@@ -407,6 +434,7 @@ async function updateSystemSettings(payload = {}, actorLabel = 'superadmin') {
 }
 
 module.exports = {
+  reencryptLegacySecrets,
   ALLOWED_AI_MODELS,
   DEFAULT_SETTINGS,
   maskApiKey,

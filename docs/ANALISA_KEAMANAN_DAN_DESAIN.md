@@ -153,3 +153,31 @@ Spesifikasi hanya mengenal ukuran 10 / 12 / 14 / 15 / 16 / 18+ px. Kenyataannya:
 4. **(Sedang)** Hentikan penyimpanan token di `SharedPreferences`; lindungi file KTP; jangan log signature Midtrans.
 5. **(Sedang)** Migrasi AES-CBC → AES-GCM; tambah `helmet`.
 6. **(Desain)** Tokenisasi skala tipografi & radius di Tailwind dan Flutter, lalu refactor bertahap.
+
+---
+
+## 7. Status Perbaikan (30 November 2026)
+
+| Temuan | Status | Perubahan |
+|---|---|---|
+| 2.1 Kunci AES dari API key publik | ✅ Diperbaiki | `encryption.js` kini wajib memakai `ENCRYPTION_SECRET` (≥ 32 karakter, tidak boleh sama dengan `LAPAKTANI_API_KEY`); semua fallback dihapus. Server menolak start bila tidak di-set. |
+| 2.2 AES-CBC tanpa autentikasi | ✅ Diperbaiki | Enkripsi baru memakai **AES-256-GCM** (`enc:v2:`). Data lama `enc:v1:` tetap terbaca dengan kunci lama dan otomatis di-enkripsi ulang ke v2 saat startup (`reencryptLegacySecrets` untuk `system_settings`). Ciphertext yang dimodifikasi ditolak. |
+| 3.1 Backdoor password demo | ✅ Diperbaiki | Alias password hanya aktif bila `ENABLE_DEMO_ALIAS_LOGIN=true` dan `NODE_ENV` ≠ `production`. Tombol demo di `LoginModal.tsx` hanya muncul di `npm run dev` atau bila `VITE_ENABLE_DEMO_LOGIN=true`; password demo tidak lagi ada di bundle produksi. |
+| 3.2 JWT secret hardcoded | ✅ Diperbaiki | `JWT_SECRET` wajib ≥ 32 karakter dan bukan nilai contoh; server gagal start bila lemah. Verifikasi dikunci ke `HS256`. Fallback di `routes/b2b.js` dihapus. `JWT_SECRET` lokal sudah dirotasi. |
+| 3.3 Token Flutter plaintext | ✅ Diperbaiki | Token hanya disimpan di `flutter_secure_storage`; token lama di `SharedPreferences` dipindahkan sekali lalu dihapus. Plaintext hanya dipakai bila secure storage tidak tersedia di platform tersebut. |
+| 4.1 Rate limiter bisa dibypass via `X-Forwarded-For` | ✅ Diperbaiki | Memakai `req.ip` + `app.set('trust proxy', TRUST_PROXY)` (default `loopback`). Header hanya dipercaya dari reverse proxy di host yang sama. |
+| 4.2 Memori rate limiter tumbuh terus | ✅ Diperbaiki | Sweeper periodik menghapus bucket kedaluwarsa. |
+| 4.3 Signature Midtrans di log | ✅ Diperbaiki | Signature yang benar dan payload lengkap tidak lagi di-log; perbandingan memakai `crypto.timingSafeEqual`. |
+| 4.6 `X-Powered-By` | ✅ Diperbaiki | Dinonaktifkan. |
+| 1.2, 3.4, 3.5, 4.4, 4.5, 4.7 dan bagian 5 (desain) | ⏳ Belum | Masih sesuai rekomendasi di atas. |
+
+### Temuan tambahan saat perbaikan
+- **NIK disimpan plaintext di database** (`user_profiles.nik_number`, `store_applications.nik`). Fungsi enkripsi hanya dipakai untuk respons API, bukan penyimpanan. Perlu migrasi terpisah karena banyak query (penyuluh, poktan, toko) membaca kolom ini.
+- **Akun seed Super Admin memakai password `superadmin123`** (`migrate_streamlined_agro_flow.js`). Segera ganti password akun ini di server produksi.
+
+### Langkah manual yang wajib dilakukan di server
+1. Tambahkan `ENCRYPTION_SECRET` dan ganti `JWT_SECRET` dengan nilai acak di `.env` server produksi (lihat `lapaktani_backend/.env.example`). Mengganti `JWT_SECRET` membuat semua pengguna harus login ulang.
+2. Bila reverse proxy (nginx/cloudflared) tidak berjalan di host yang sama, set `TRUST_PROXY` sesuai jumlah/alamat proxy.
+3. Rotasi `LAPAKTANI_API_KEY` (di backend, web, dan app) serta Gemini API key, karena keduanya sudah dianggap terekspos.
+4. Build ulang dan deploy web portal agar bundle lama yang berisi password demo terganti.
+5. Ganti password akun `superadmin@lapaktani.id` dan akun demo lain di database produksi.

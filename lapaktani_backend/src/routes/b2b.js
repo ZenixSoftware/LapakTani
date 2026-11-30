@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
-const { verifyToken } = require('../middlewares/authMiddleware');
+const { verifyToken, verifyRawToken } = require('../middlewares/authMiddleware');
 const b2bPoolController = require('../controllers/b2bPoolController');
 const b2bLotController = require('../controllers/b2bLotController');
 
@@ -10,7 +9,7 @@ const optionalToken = (req, res, next) => {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split(' ')[1];
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'lapaktani_secret_2026');
+      const decoded = verifyRawToken(token);
       req.user = decoded;
     } catch (_) {}
   }

@@ -6,13 +6,27 @@ const globalStats = {
   policies: new Map(),
 };
 
+/**
+ * Client IP as resolved by Express. X-Forwarded-For is honoured only for proxies
+ * configured via app.set('trust proxy', ...) in server.js, so clients cannot
+ * rotate a spoofed header to escape their rate-limit bucket.
+ */
 function getClientIp(req) {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded && typeof forwarded === 'string') {
-    return forwarded.split(',')[0].trim();
-  }
   return req.ip || req.socket?.remoteAddress || '127.0.0.1';
 }
+
+// Periodically drop buckets whose timestamps have all expired so the Map cannot grow without bound.
+const BUCKET_SWEEP_INTERVAL_MS = 60 * 1000;
+let longestWindowMs = 60 * 1000;
+const sweepTimer = setInterval(() => {
+  const cutoff = Date.now() - longestWindowMs;
+  for (const [key, timestamps] of buckets) {
+    if (!timestamps.length || timestamps[timestamps.length - 1] <= cutoff) {
+      buckets.delete(key);
+    }
+  }
+}, BUCKET_SWEEP_INTERVAL_MS);
+if (typeof sweepTimer.unref === 'function') sweepTimer.unref();
 
 /**
  * Sliding-window Rate Limiter Middleware (Material 7)
@@ -20,6 +34,7 @@ function getClientIp(req) {
  * and returns HTTP 429 Too Many Requests when the sliding-window budget is exceeded.
  */
 function createRateLimiter({ name = 'api_limiter', windowMs = 60000, maxRequests = 120 } = {}) {
+  longestWindowMs = Math.max(longestWindowMs, windowMs);
   globalStats.policies.set(name, {
     name,
     windowSeconds: Math.round(windowMs / 1000),

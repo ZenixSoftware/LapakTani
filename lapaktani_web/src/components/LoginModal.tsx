@@ -40,7 +40,12 @@ declare global {
   }
 }
 
-const DEMO_ACCOUNTS = [
+// Demo quick-login buttons ship only in `vite dev` or when VITE_ENABLE_DEMO_LOGIN=true.
+// In production builds the credentials below are dead code and stripped from the bundle.
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+
+const DEMO_ACCOUNTS: ReadonlyArray<{ key: string; label: string; email: string; password: string }> = SHOW_DEMO_ACCOUNTS ? [
   {
     key: 'penyuluh',
     label: 'Penyuluh',
@@ -59,7 +64,7 @@ const DEMO_ACCOUNTS = [
     email: 'superadmin@lapaktani.id',
     password: 'superadmin123',
   },
-] as const;
+] : [];
 
 const ROLE_LABELS: Record<string, string> = {
   penyuluh: 'Penyuluh BPP',
@@ -456,6 +461,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             </div>
 
             {/* Compact Demo Switcher */}
+            {DEMO_ACCOUNTS.length > 0 && (
             <div className="pt-1 flex items-center justify-center gap-1.5 flex-wrap text-[11px]">
               <span className="text-lt-neutral-subtle">Demo:</span>
               {DEMO_ACCOUNTS.map((acc) => {
@@ -480,6 +486,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 );
               })}
             </div>
+            )}
           </div>
         </div>
 

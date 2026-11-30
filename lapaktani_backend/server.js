@@ -28,6 +28,7 @@ const {
   optionalVerifyToken,
   signUserToken,
   verifyRawToken,
+  assertJwtConfigured,
   ROLE_ID_MAP
 } = require('./src/middlewares/authMiddleware');
 const penyuluhController = require('./src/controllers/penyuluhController');
@@ -47,8 +48,8 @@ const {
 } = require('./src/middlewares/rateLimiter');
 const nodeCache = require('./src/utils/nodeCache');
 const jobQueue = require('./src/utils/jobQueue');
-const { verifyEncryptionSelfTest } = require('./src/utils/encryption');
-const { ensureSystemSettingsTable, getPublicSettingsView } = require('./src/utils/systemSettingsService');
+const { verifyEncryptionSelfTest, assertEncryptionConfigured } = require('./src/utils/encryption');
+const { ensureSystemSettingsTable, reencryptLegacySecrets, getPublicSettingsView } = require('./src/utils/systemSettingsService');
 const { UPLOAD_SUBDIRS } = require('./src/middlewares/uploadMiddleware');
 const {
   registerServerLossHandlers,
@@ -56,8 +57,23 @@ const {
   getNotificationStats
 } = require('./src/utils/notificationService');
 
+// Fail fast: never boot with missing/unsafe secrets (no hardcoded fallbacks).
+try {
+  assertJwtConfigured();
+  assertEncryptionConfigured();
+} catch (configErr) {
+  console.error(`[CONFIG] ${configErr.message}`);
+  process.exit(1);
+}
+
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Only trust X-Forwarded-For from known reverse proxies (default: loopback, e.g. nginx/cloudflared
+// on the same host) so clients cannot spoof their IP to bypass rate limiting.
+const TRUST_PROXY = String(process.env.TRUST_PROXY || 'loopback').trim();
+app.set('trust proxy', /^d+$/.test(TRUST_PROXY) ? Number(TRUST_PROXY) : TRUST_PROXY === 'false' ? false : TRUST_PROXY);
+app.disable('x-powered-by');
 
 registerServerLossHandlers({ pool, redisClient });
 
@@ -372,6 +388,7 @@ const startServer = async () => {
 
       try {
         await ensureSystemSettingsTable();
+        await reencryptLegacySecrets();
       } catch (settingsMigErr) {
         console.warn('[MIGRATION] System settings table notice:', settingsMigErr.message);
       }
